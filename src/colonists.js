@@ -77,3 +77,9 @@ export function dailyColonists(residents,{washSlots=0,care=0,decayRelief=0}={}){
 /** 手作業洗浄（救済）: care1 + 10G, decay −5, fresh +12. */
 export function handWash(r,care,money){if(care<1||money<10)return {ok:false,reason:'衛生用品1個と10Gが必要です'};
  return {ok:true,care:care-1,money:money-10,resident:{...r,decay:Math.max(0,Math.round((r.decay-5)*10)/10),fresh:Math.max(r.fresh??0,12),odor:odorOf({...r,decay:Math.max(0,r.decay-5),fresh:12})}};}
+/** v4.1 研修: spend money for +1 skill point. Price rises 45% per training of the same resident,
+ *  so it is a cheap boost early and an endless money sink late. */
+export const trainCost=r=>Math.round(120*Math.pow(1.45,r.trained??0)/10)*10;
+export function train(r,money){const cost=trainCost(r);const room=Object.values(r.stats??{}).reduce((a,v)=>a+(10-v),0)-(r.sp??0);
+ if(room<=0)return {ok:false,reason:'すべての能力が最大です'};if(money<cost)return {ok:false,reason:`研修には${cost}G必要です`};
+ return {ok:true,cost,money:money-cost,resident:{...r,sp:(r.sp??0)+1,trained:(r.trained??0)+1}};}

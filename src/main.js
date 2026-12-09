@@ -19,6 +19,8 @@ import { refreshOrders, deliverOrder } from './orders.js';
 import { GOALS, currentGoal } from './guide.js';
 import { seasonOf, seasonEnded, applySeasonMods, evaluateSeason, SEASONS } from './seasons.js';
 import { ACHIEVEMENTS, newlyUnlocked } from './achievements.js';
+import * as TOWN from './town.js';
+import { CAMPAIGNS, campaignCost, activeCampaign, startCampaign, applyCampaignMods } from './campaigns.js';
 import { dailyInfrastructure, upkeepOf, POWER_USE, synergyTotals, synergiesFor, previewSynergies, inShopRange, shopDistance, SHOP_RANGE, shopRangeTiles } from './infrastructure.js';
 import { unlockAudio, setMusic, sfx, setAudio, audioPrefs, EVENT_SFX } from './audio.js';
 import { FACILITY_DEFS, ITEMS, SELL, BUILD_CATEGORIES, TOOLS, RECIPES as CAT_RECIPES, recipesFor } from './catalog.js';
@@ -75,7 +77,8 @@ let eventQueue=[], activeEvent=null, eventFrame=null, savePending=false, endingU
 let ledger=createLedger(400,1);
 let surfaceEconomy=initialSurfaceEconomy();
 let marketDesk=F.initialFlea();let fleaTab='trend',fleaCategory='all';const fleaQty={};
-function moneyChange(amount, category, note, day=game.day){if(amount!==0)ledger=addTransaction(ledger,{day,amount,category,note});}
+// v4.1: running gross earnings (rewards excluded) so season scores reward income, not hoarding
+function moneyChange(amount, category, note, day=game.day){if(amount!==0)ledger=addTransaction(ledger,{day,amount,category,note});if(amount>0&&category!=='目標ボーナス'){try{colony={...colony,stats:{...(colony.stats??{}),earned:(colony.stats?.earned??0)+amount}};}catch{}}}
 let tool='inspect',pathStart=null,hoverTile=null,placement=null,resale=initialResale(),rented=[],owned=[],corridorChoice=null,buildChoice=null,economyDay=game.day,lastRentDue=0,demolishChoice=null; 
 const el=id=>document.getElementById(id);
 
@@ -470,7 +473,7 @@ function updateEconomy(){updateBuildButtons();
   const clockInfo=formattedGameClock(game.day,game.tick);
   el('dayValue').textContent=clockInfo.dateTime;
   el('gameDateLabel').textContent=clockInfo.dateTime;
-  {const se=seasonOf(game.day);el('gamePhaseLabel').textContent=`${se.year}年目 ${se.icon}${se.name} ${se.dayInSeason}/30日 · ${clockInfo.phase}`;el('gamePhaseLabel').title=se.tip;}
+  {const se=seasonOf(game.day);{const ac=activeCampaign(colony,game.day);el('gamePhaseLabel').textContent=`${se.year}年目 ${se.icon}${se.name} ${se.dayInSeason}/30日 · ${clockInfo.phase}${ac?` · ${ac.icon}残${ac.until-game.day+1}日`:''}`;}el('gamePhaseLabel').title=se.tip;}
   el('progressValue').textContent=`${clock}/120 秒`;
   const message=game.lastReport?`前日：+${game.lastReport.income}G / 調達 +${game.lastReport.harvest} / 配給不足 ${colony.report?.shortage??0}体 / 地上賃料 -${lastRentDue}G`:'仕事を選び、夜になると成果が反映されます。';
   el('reportValue').textContent=message;
@@ -652,7 +655,7 @@ const beforeTickMoney=game.money;worlds.underground.homeBonus=currentMods().home
         {const facs=Object.fromEntries(Object.keys(FACILITY_DEFS).map(k=>[k,connectedKind(k)]));const ex=r=>C.hasTrait(r,'dexterous')&&((r.id*7+completedDay*3)%10)<3;const sf=staffing(game.residents);const workers=[...sf.posts.flatMap(p=>p.workers.map(r=>({name:r.name,extra:ex(r),facility:p.b.kind,recipe:p.plan.recipe,building:p.b.id}))),...sf.left.map(r=>({name:r.name,extra:ex(r)}))];
          if(workers.length||facs.automation){const pr=runProduction(colony.inventory,game.money,workers,facs,{grid:true,prefs:colony.recipePrefs??{},caps:ST.capacities(worlds.underground),goodsTotal:ST.goodsTotal,mods:currentMods(),shift:2,slotsPer:4});colony={...colony,inventory:{...colony.inventory,...pr.inventory}};game={...game,money:pr.money};if(pr.fees)moneyChange(-pr.fees,'施設維持費','素材加工の処理費',completedDay);productionLog=pr.log;trackProduction(pr.log);}else productionLog=[];}
         // v3.8: ship surplus crafted goods (keeps a small reserve; at most 6 of each per day)
-        if(colony.shipping!==false){let earned=0;const sold=[];const inv={...colony.inventory};const hold=reservedGoods();for(const [k,[price,keep]] of Object.entries(SELL)){const n=Math.min(6,Math.max(0,(inv[k]??0)-Math.max(keep,hold[k]??0)));if(n>0){inv[k]-=n;earned+=n*price;sold.push(`${ITEMS[k].icon}${n}`);}}
+        if(colony.shipping!==false){let earned=0;const sold=[];const inv={...colony.inventory};const hold=reservedGoods();for(const [k,[price0,keep]] of Object.entries(SELL)){const n=Math.min(6,Math.max(0,(inv[k]??0)-Math.max(keep,hold[k]??0)));const price=Math.round(price0*(currentMods().shipMul??1));if(n>0){inv[k]-=n;earned+=n*price;sold.push(`${ITEMS[k].icon}${n}`);}}
          if(earned){colony={...colony,inventory:inv,lastShip:{earned,sold}};game={...game,money:game.money+earned};floatAtKind('warehouse',`📦+${earned}G`,'#ffe08a');moneyChange(earned,'製品出荷',`余剰品の出荷 ${sold.join(' ')}`,completedDay);}else colony={...colony,lastShip:null};}
         {const cd=C.dailyColonists(game.residents,{washSlots:connectedKind('wash')*2,care:colony.inventory.care??0,decayRelief:(currentMods().impulseRelief?0.3:0)+currentMods().decayRelief});
          game={...game,residents:cd.residents,alert:Math.min(100,game.alert+cd.alertAdd)};colony={...colony,inventory:{...colony.inventory,care:(colony.inventory.care??0)-cd.careUsed}};lastColonistReport=cd;{const users={},w=worlds.underground;const need=game.residents.filter(r=>(r.decay??0)>=15).sort((a,b)=>(b.decay??0)-(a.decay??0));for(const [k,per] of [['wash',2],['repair',2],['cooler',4]])for(const b of w.buildings.filter(b=>b.kind===k&&w.connectivity?.[b.id]))for(let i=0;i<per*(b.level??1);i++){const r=need.shift();if(r)users[r.name]=b.id;}w.facilityUsers=users;}
@@ -707,6 +710,8 @@ const beforeTickMoney=game.money;worlds.underground.homeBonus=currentMods().home
          const ct=CITY.advanceCity({...surfaceEconomy,humans:(before.humansPrev??prevHumans)},game.alert,completedDay,{ownedHousing,businesses:owned.length+rented.length});
          surfaceEconomy={...ct.surface,humansPrev:ct.surface.humans};game={...game,money:game.money+ct.money,alert:Math.min(100,game.alert+ct.alertAdd)};
          if(ct.money)moneyChange(ct.money,ct.money>0?'地上事業売上':'地上施設維持費','空き地の設備・賃料',completedDay);
+         for(const [id,inc] of Object.entries(ct.lotIncome??{})){const l=CITY.LOTS.find(x=>x.id===id);if(l&&inc>0)floatAt('surface',l.x,l.y,`💰+${inc}G`,'#ffe08a');}
+         townEvents();
          if(ct.food){const t=ST.intake(colony.inventory,'food',ct.food,ST.capacities(worlds.underground));colony={...colony,inventory:t.inventory};}
          colony={...colony,stockHist:[...(colony.stockHist??[]),{day:completedDay,food:colony.inventory.food,goods:ST.goodsTotal(colony.inventory)}].slice(-14)};
          if(refusedNote.length)updateColonyPanel('⚠ 置き場不足で受け取れず：'+refusedNote.join('・'));
@@ -874,7 +879,9 @@ function openColonist(id){
  for(const [k,label] of Object.entries(C.STATS)){const lab=document.createElement('span');lab.textContent=label;const bar=document.createElement('div');bar.className='bar';const i=document.createElement('i');i.style.width=`${r.stats[k]*10}%`;i.style.background='#74c8b6';bar.append(i);
   const b=document.createElement('button');b.textContent=`${r.stats[k]} ＋`;b.disabled=!(r.sp>0)||r.stats[k]>=10;b.addEventListener('click',()=>{const res=C.allocate(game.residents[idx],k);if(res.ok){game.residents[idx]=res.resident;saveNow();refreshResidentRows();openColonist(id);}});grid.append(lab,bar,b);}
  const wash=document.createElement('button');{const care=colony.inventory.care??0;wash.textContent=care<1?'🧽 手作業洗浄（衛生用品がありません：資材で買い出しを）':game.money<10?'🧽 手作業洗浄（10G必要）':`🧽 手作業洗浄（衛生用品1・10G／在庫${care}）`;wash.disabled=care<1||game.money<10;}wash.addEventListener('click',()=>{const res=C.handWash(game.residents[idx],colony.inventory.care,game.money);if(res.ok){game.residents[idx]=res.resident;colony={...colony,inventory:{...colony.inventory,care:res.care}};game={...game,money:res.money};moneyChange(-10,'生活物資仕入れ',r.name+'の手作業洗浄');sfx('good');updateEconomy();saveNow();openColonist(id);status(`🧽 ${r.name}を洗った（腐敗−5・清潔感アップ）`);}else status(res.reason);});
- host.append(grid,wash);if(!d.open)d.showModal();
+ const trainB=document.createElement('button');{const c=C.trainCost(r);trainB.textContent=`📚 研修 ${c}G（能力ポイント+1／これまで${r.trained??0}回）`;trainB.disabled=game.money<c;}
+ trainB.addEventListener('click',()=>{const res=C.train(game.residents[idx],game.money);if(!res.ok){status(res.reason);return;}game.residents[idx]=res.resident;game={...game,money:res.money};moneyChange(-res.cost,'研修',`${r.name}の研修`);colony={...colony,stats:{...(colony.stats??{}),trained:(colony.stats?.trained??0)+1}};sfx('levelup');updateEconomy();saveNow();openColonist(id);status(`📚 ${r.name}が研修を受けた！ 能力ポイント+1（上の＋で割り振り）`);});
+ host.append(grid,trainB,wash);if(!d.open)d.showModal();
 }
 function lotOwnerText(lot,city){const st=city.lots[lot.id]??{};const f=st.facility&&CITY.LOT_FACILITIES[st.facility];return `${CITY.lotOpen(city,lot)?'':'🔒 '}${st.leased?'契約中':'未契約'}${f?'・'+f.icon+f.name:''}`;}
 function openLotDialog(lot){
@@ -883,13 +890,17 @@ function openLotDialog(lot){
  el('propertyTitle').textContent=`空き地 ${lot.id.slice(-1).toUpperCase()}（${dist.name}）`;
  el('propertyDetails').textContent=`${lotOwnerText(lot,city)}\n${CITY.lotOpen(city,lot)?`契約：敷金${CITY.LEASE.deposit}G＋${CITY.LEASE.daily}G/日。設備で街やフリマ事業を強化できます。`:`「${dist.name}」が開発されると使えます。`}`;
  const host=el('propertyDialogActions');host.replaceChildren();
- const act=(label,fn,disabled=false,cls='')=>{const b=document.createElement('button');b.textContent=label;b.disabled=disabled;if(cls)b.className=cls;b.addEventListener('click',()=>{const r=fn();if(r.ok){surfaceEconomy={...surfaceEconomy,city:r.city};if(r.cost){game={...game,money:r.money};moneyChange(-r.cost,'建設',label);}updateEconomy();saveNow();openLotDialog(lot);}else{el('propertyDetails').textContent+=`\n⚠ ${r.reason}`;}});host.append(b);};
+ const act=(label,fn,disabled=false,cls='')=>{const b=document.createElement('button');b.textContent=label;b.disabled=disabled;if(cls)b.className=cls;b.addEventListener('click',()=>{const r=fn();if(r.ok){surfaceEconomy={...surfaceEconomy,city:r.city};if(r.cost){game={...game,money:r.money};moneyChange(-r.cost,'建設',label);sfx('pay');}updateEconomy();townEvents();saveNow();openLotDialog(lot);}else{el('propertyDetails').textContent+=`\n⚠ ${r.reason}`;}});host.append(b);};
  if(!CITY.lotOpen(city,lot)){}
  else{
   if(!st.leased)act(`借りる（敷金${CITY.LEASE.deposit}G）`,()=>CITY.leaseLot(surfaceEconomy.city,game.money,lot.id));
+  {const f=st.facility&&CITY.LOT_FACILITIES[st.facility];if(f?.shop){const lv=st.level??1;const inc=TOWN.shopIncome(city,st.facility,lv,{humans:surfaceEconomy.humans,trust:surfaceEconomy.trust,alert:game.alert});const combos=TOWN.activeCombos(city).filter(c=>c.shops.includes(st.facility));const partners=TOWN.COMBOS.filter(c=>c.shops.includes(st.facility)&&!combos.includes(c));
+    el('propertyDetails').textContent=`${f.icon} ${f.name} Lv${lv}／${TOWN.MAX_LEVEL}\n売上の目安：${inc}G/日（維持費${f.upkeep}G）\n${combos.length?'コンボ：'+combos.map(c=>c.icon+c.name+' +'+Math.round(c.bonus*100)+'%').join('・'):'コンボなし'}${partners.length?`\nヒント：${partners.map(c=>c.shops.filter(x=>x!==st.facility).map(x=>CITY.LOT_FACILITIES[x]?.icon+CITY.LOT_FACILITIES[x]?.name).join('')).join('、')}と相性が良さそう…`:''}\n${f.desc}`;
+    if(lv<TOWN.MAX_LEVEL){const c=TOWN.levelCost(st.facility,lv);act(`🔨 増築 Lv${lv+1}へ ${c}G（売上+50%）`,()=>CITY.levelUpLot(surfaceEconomy.city,game.money,lot.id),game.money<c);}}}
+  const builtSet=new Set(TOWN.builtKinds(city));
   for(const [k,f] of Object.entries(CITY.LOT_FACILITIES)){
-   const isUpgrade=f.from&&st.facility===f.from;if(st.facility&&!isUpgrade)continue;if(!st.facility&&f.from)continue;
-   act(`${f.icon} ${f.name} ${f.cost}G${f.upkeep?`（${f.upkeep}G/日）`:''}`,()=>CITY.buildOnLot(surfaceEconomy.city,game.money,lot.id,k),!city.districts.includes(f.district));
+   const isUpgrade=f.from&&st.facility===f.from;if(st.facility&&!isUpgrade)continue;if(!st.facility&&f.from)continue;if(f.shop&&builtSet.has(k))continue;
+   act(`${f.icon} ${f.name} ${f.cost}G${f.shop?`（売上${f.base}G〜/日）`:f.upkeep?`（${f.upkeep}G/日）`:''}`,()=>CITY.buildOnLot(surfaceEconomy.city,game.money,lot.id,k),!city.districts.includes(f.district));
    const note=document.createElement('small');note.textContent=f.desc+(city.districts.includes(f.district)?'':`（${CITY.DISTRICTS.find(x=>x.id===f.district).name}で解放）`);host.append(note);}
   if(st.facility)act('設備を撤去',()=>CITY.clearLot(surfaceEconomy.city,lot.id),false,'warn');
   if(st.leased&&!st.facility)act('解約する',()=>CITY.releaseLot(surfaceEconomy.city,lot.id),false,'warn');
@@ -935,7 +946,7 @@ function updateCityPanel(){
 }
 function connectedKind(kind){return worlds.underground.buildings.filter(b=>b.kind===kind&&worlds.underground.connectivity?.[b.id]&&!worlds.underground.unpowered?.has(b.id)).reduce((n,b)=>n+(b.level??1),0);}
 function connectedLabs(){return worlds.underground.buildings.filter(b=>b.kind==='lab'&&worlds.underground.connectivity?.[b.id]&&!worlds.underground.unpowered?.has(b.id)).length;}
-function currentMods(){return applySeasonMods(researchMods(colony.completedResearch),game.day);}
+function currentMods(){return applyCampaignMods(applySeasonMods(researchMods(colony.completedResearch),game.day),colony,game.day);}
 function updateResearchPanel(note=''){
  const tree=el('researchTree');if(!tree)return;
  const st=researchState(colony),active=st.active?techById(st.active):null;
@@ -1105,6 +1116,14 @@ window.__zc={
  give(m=0,items={}){game={...game,money:game.money+m};colony={...colony,inventory:{...colony.inventory,...items}};updateEconomy();},
  openRes(i){openColonist(game.residents[i].id);},openB(i){openBuilding(worlds.underground.buildings[i].id);},
  meta(){return {seasons:colony.seasonHistory??[],ach:colony.achievements??[],stats:colony.stats??{},best:colony.bestRank??null};},
+ train(i){const r=C.train(game.residents[i],game.money);if(!r.ok)return r.reason;game.residents[i]=r.resident;game={...game,money:r.money};moneyChange(-r.cost,'研修','bot');const st=Object.keys(C.STATS).sort((a,b)=>game.residents[i].stats[a]-game.residents[i].stats[b]).find(k=>game.residents[i].stats[k]<10);if(st)game.residents[i]=C.allocate(game.residents[i],st).resident??game.residents[i];return 'ok';},
+ campaign(id){const r=startCampaign(colony,game.money,id,game.day,game.residents.length,seasonOf(game.day).year);if(!r.ok)return r.reason;colony=r.colony;game={...game,money:r.money};moneyChange(-r.cost,'宣伝','bot');return 'ok';},
+ townDemo(){surfaceEconomy=CITY.ensureCity(surfaceEconomy);let city={...surfaceEconomy.city,districts:CITY.DISTRICTS.map(d=>d.id)};const kinds=Object.keys(TOWN.SHOPS);let i=0;for(const l of CITY.LOTS){const k=kinds[i++];if(!k)break;city={...city,lots:{...city.lots,[l.id]:{leased:true,facility:k,level:1+(i%5)}}};}surfaceEconomy={...surfaceEconomy,city};townEvents();return TOWN.townRank(city);},
+ townStep(reserve=600){surfaceEconomy=CITY.ensureCity(surfaceEconomy);let city=surfaceEconomy.city;const built=new Set(TOWN.builtKinds(city));const pay=r=>{city=r.city;game={...game,money:r.money};moneyChange(-r.cost,'建設','bot town');};
+  for(const l of CITY.LOTS){if(!CITY.lotOpen(city,l)||city.lots[l.id]?.facility)continue;const k=Object.entries(TOWN.SHOPS).filter(([k,v])=>!built.has(k)&&city.districts.includes(v.district)).sort((a,b)=>a[1].cost-b[1].cost)[0]?.[0];if(!k||game.money<TOWN.SHOPS[k].cost+30+reserve)break;
+   if(!city.lots[l.id]?.leased){const r=CITY.leaseLot(city,game.money,l.id);if(!r.ok)break;pay(r);}const r=CITY.buildOnLot(city,game.money,l.id,k);if(r.ok){pay(r);built.add(k);}}
+  for(const l of CITY.LOTS){const st=city.lots[l.id];if(!TOWN.SHOPS[st?.facility])continue;const c=TOWN.levelCost(st.facility,st.level??1);if((st.level??1)<5&&game.money>c+reserve*2){const r=CITY.levelUpLot(city,game.money,l.id);if(r.ok)pay(r);}}
+  surfaceEconomy={...surfaceEconomy,city};townEvents();return {rank:TOWN.townRank(city).stars,shops:TOWN.builtKinds(city).length};},
  orders(){return colony.orderBoard?.orders??[];},
  deliver(id){const r=deliverOrder(colony.orderBoard,colony.inventory,id);if(!r.ok)return r.reason;colony={...colony,inventory:r.inventory,orderBoard:r.state};game={...game,money:game.money+r.reward};moneyChange(r.reward,'製品出荷','注文納品');return 'ok';},
  fund(id){const r=fundStage(colony,game.money,id,projCtx());if(!r.ok)return r.reason??'no';colony=r.colony;game={...game,money:r.money};moneyChange(-r.cost,'建設','プロジェクト');updateEndingPanel();return 'ok';},
@@ -1139,7 +1158,7 @@ function renderOrders(){const host=el('orderList');if(!host)return;const board=c
   const b=document.createElement('button');b.textContent='納品';b.disabled=have<o.qty;b.addEventListener('click',()=>{const r=deliverOrder(colony.orderBoard,colony.inventory,o.id);if(!r.ok)return;colony={...colony,inventory:r.inventory,orderBoard:r.state};game={...game,money:game.money+r.reward};moneyChange(r.reward,'製品出荷',`注文納品：${r.order.buyer}（${ITEMS[o.item].name}×${o.qty}）`);sfx('coin');updateEconomy();saveNow();renderOrders();});
   row.append(b);host.append(row);}
  const rep=board.ordersDone??0;const f=document.createElement('small');f.textContent=`納品実績 ${rep}件（実績が増えると報酬が最大+40%）`;host.append(f);}
-function guideState(){return {openedJobs:!!colony.openedJobs,research:colony.completedResearch,active:researchState(colony).active,kinds:worlds.underground.buildings.filter(b=>worlds.underground.connectivity?.[b.id]).map(b=>b.kind),ordersDone:colony.orderBoard?.ordersDone??0,properties:owned.length+rented.length,districts:CITY.ensureCity(surfaceEconomy).city.districts.length,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),humanity:projectBonuses(colony).humanity};}
+function guideState(){return {openedJobs:!!colony.openedJobs,research:colony.completedResearch,active:researchState(colony).active,kinds:worlds.underground.buildings.filter(b=>worlds.underground.connectivity?.[b.id]).map(b=>b.kind),ordersDone:colony.orderBoard?.ordersDone??0,properties:owned.length+rented.length,shops:TOWN.builtKinds(CITY.ensureCity(surfaceEconomy).city).filter(k=>TOWN.SHOPS[k]).length,districts:CITY.ensureCity(surfaceEconomy).city.districts.length,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),humanity:projectBonuses(colony).humanity};}
 function updateGoal(){const pill=el('goalPill');if(!pill)return;const done=colony.goalsDone??[];const st=guideState();
  for(const g of GOALS){if(done.includes(g.id))continue;if(g.done(st)){colony={...colony,goalsDone:[...done,g.id]};if(g.reward){game={...game,money:game.money+g.reward};moneyChange(g.reward,'目標ボーナス',`目標達成ボーナス：${g.title}`);}sfx('levelup');toast(`🎯 目標達成！ ${g.icon} ${g.title}${g.reward?` +${g.reward}G`:''}`,'次の目標を左上に表示しました');saveNow();}break;}
  const g=currentGoal(colony.goalsDone??[]);if(!g){pill.hidden=true;return;}pill.hidden=false;const n=(colony.goalsDone??[]).length;const txt=`🎯 ${n+1}/${GOALS.length} ${g.icon} ${g.title}`;if(pill.dataset.t!==txt){pill.dataset.t=txt;pill.innerHTML=`<b>${txt}</b><small>${g.hint}</small>`;}pill.dataset.panel=g.panel;}
@@ -1168,20 +1187,20 @@ const CRAFTED=new Set(['toolkit','batteries','circuits','makeup','media','cleane
 function trackProduction(log){let n=0,tool=false;const per={};for(const e of log??[]){if(!e.ok||!e.out)continue;for(const [k,v] of Object.entries(e.out)){if(CRAFTED.has(k))n+=v;if(k==='toolkit')tool=true;}if(e.building){const t=Object.entries(e.out).map(([k,v])=>`${ITEMS[k]?.icon??''}+${v}`).join(' ');if(t)(per[e.building]??=[]).push(t);}}
  const w=worlds.underground;for(const [id,ts] of Object.entries(per)){const b=w.buildings.find(x=>x.id===id);if(b){const c=buildingCenter(b);floatAt('underground',c.x,c.y,ts.slice(0,2).join(' '),'#bfe8ff');}}
  if(n||tool)colony={...colony,stats:{...(colony.stats??{}),crafted:(colony.stats?.crafted??0)+n,madeToolkit:(colony.stats?.madeToolkit||tool)}};}
-function seasonMetrics(){const happy=Number(el('moodValue').textContent)||moodOf(game);return {residents:game.residents.length,happiness:happy,money:game.money,research:colony.completedResearch.length,ordersDone:colony.orderBoard?.ordersDone??0};}
+function seasonMetrics(){const happy=Number(el('moodValue').textContent)||moodOf(game);return {earned:colony.stats?.earned??0,residents:game.residents.length,happiness:happy,money:game.money,research:colony.completedResearch.length,ordersDone:colony.orderBoard?.ordersDone??0};}
 function seasonReport(completedDay){const start=colony.seasonStart??{money:400,research:0,ordersDone:0};const m=seasonMetrics();const se=seasonOf(completedDay);
- const ev=evaluateSeason({residents:m.residents,happiness:m.happiness,profit:m.money-start.money,researchGained:m.research-start.research,researchTotal:m.research,districts:CITY.ensureCity(surfaceEconomy).city.districts.length,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),ordersGained:m.ordersDone-start.ordersDone},se.year);
+ const ev=evaluateSeason({residents:m.residents,happiness:m.happiness,profit:m.earned-(start.earned??m.earned),researchGained:m.research-start.research,researchTotal:m.research,districts:CITY.ensureCity(surfaceEconomy).city.districts.length,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),ordersGained:m.ordersDone-start.ordersDone},se.year);
  const hist=[...(colony.seasonHistory??[]),{year:se.year,season:se.id,rank:ev.rank,total:ev.total}].slice(-16);const prev=(colony.seasonHistory??[]).at(-1);
  const order='SABCDE';const best=hist.reduce((b,h)=>order.indexOf(h.rank)<order.indexOf(b)?h.rank:b,'E');
- colony={...colony,seasonHistory:hist,bestRank:best,seasonStart:{money:m.money+ev.prize,research:m.research,ordersDone:m.ordersDone}};game={...game,money:game.money+ev.prize};moneyChange(ev.prize,'目標ボーナス',`${se.year}年目${se.name}の評価 ${ev.rank}ランク`,completedDay);
+ colony={...colony,seasonHistory:hist,bestRank:best,seasonStart:{earned:m.earned,money:m.money+ev.prize,research:m.research,ordersDone:m.ordersDone}};game={...game,money:game.money+ev.prize};moneyChange(ev.prize,'目標ボーナス',`${se.year}年目${se.name}の評価 ${ev.rank}ランク`,completedDay);
  const bar=v=>'■'.repeat(Math.round(v/4))+'□'.repeat(5-Math.round(v/4));
  const lines=ev.parts.map(p=>`${p.icon}${p.name} ${bar(p.score)} ${p.score}/20　${p.detail}`).join('\n');
  const diff=prev?`（前の季節 ${prev.rank}・${prev.total}点 → ${ev.total>=prev.total?'▲':'▼'}${Math.abs(ev.total-prev.total)}）`:'';
  const next=seasonOf(completedDay+1);
  showNotice(`🏆 ${se.year}年目 ${se.icon}${se.name}の評価：${ev.rank}ランク`,`「${ev.title}」 ${ev.total}点${diff}\n\n${lines}\n\nごほうび +${ev.prize}G\n\n次は${next.icon}${next.name}：${next.tip}`);
  sfx('levelup');}
-function achStats(){const city=CITY.ensureCity(surfaceEconomy).city;const st=colony.stats??{};return {wagesTotal:st.wages??0,kinds:worlds.underground.buildings.filter(b=>worlds.underground.connectivity?.[b.id]).map(b=>b.kind),residents:game.residents.length,money:game.money,crafted:st.crafted??0,madeToolkit:!!st.madeToolkit,ordersDone:colony.orderBoard?.ordersDone??0,research:colony.completedResearch.length,districts:city.districts.length,districtMax:CITY.DISTRICTS.length,properties:owned.length+rented.length,raidsWon:st.raidsWon??0,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),projectsDone:PROJECTS.filter(p=>stageOf(colony,p.id)>=p.stages.length).length,bestRank:colony.bestRank??null,day:game.day,happiness:Number(el('moodValue').textContent)||0,humanity:projectBonuses(colony).humanity};}
-function achievementsTick(){if(!colony.seasonStart){const m=seasonMetrics();colony={...colony,seasonStart:{money:m.money,research:m.research,ordersDone:m.ordersDone}};}const got=newlyUnlocked(colony.achievements??[],achStats());if(!got.length)return;const a=got[0];colony={...colony,achievements:[...(colony.achievements??[]),a.id]};if(a.reward){game={...game,money:game.money+a.reward};moneyChange(a.reward,'目標ボーナス',`実績「${a.name}」`);}
+function achStats(){const city=CITY.ensureCity(surfaceEconomy).city;const st=colony.stats??{};return {wagesTotal:st.wages??0,kinds:worlds.underground.buildings.filter(b=>worlds.underground.connectivity?.[b.id]).map(b=>b.kind),residents:game.residents.length,money:game.money,crafted:st.crafted??0,madeToolkit:!!st.madeToolkit,ordersDone:colony.orderBoard?.ordersDone??0,research:colony.completedResearch.length,districts:city.districts.length,districtMax:CITY.DISTRICTS.length,properties:owned.length+rented.length,raidsWon:st.raidsWon??0,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),projectsDone:PROJECTS.filter(p=>stageOf(colony,p.id)>=p.stages.length).length,bestRank:colony.bestRank??null,day:game.day,happiness:Number(el('moodValue').textContent)||0,humanity:projectBonuses(colony).humanity,trained:st.trained??0,campaigns:colony.campaignsRun??0,combos:(colony.combosFound??[]).length,townStars:colony.townStars??1};}
+function achievementsTick(){if(!colony.seasonStart){const m=seasonMetrics();colony={...colony,seasonStart:{earned:m.earned,money:m.money,research:m.research,ordersDone:m.ordersDone}};}const got=newlyUnlocked(colony.achievements??[],achStats());if(!got.length)return;const a=got[0];colony={...colony,achievements:[...(colony.achievements??[]),a.id]};if(a.reward){game={...game,money:game.money+a.reward};moneyChange(a.reward,'目標ボーナス',`実績「${a.name}」`);}
  toast(`🏅 実績「${a.icon}${a.name}」${a.reward?` +${a.reward}G`:''}`,`${a.desc}（${(colony.achievements??[]).length}/${ACHIEVEMENTS.length}）`);sfx('levelup');updateEconomy();saveNow();}
 function renderAchievements(){const host=el('achievementList');if(!host)return;const have=new Set(colony.achievements??[]);const sig=[...have].join();if(host.dataset.sig===sig)return;host.dataset.sig=sig;host.replaceChildren();
  const head=document.createElement('p');head.className='market-hint';const hist=colony.seasonHistory??[];head.textContent=`解除 ${have.size}/${ACHIEVEMENTS.length}　季節の評価：${hist.length?hist.slice(-8).map(h=>`${SEASONS.find(x=>x.id===h.season)?.icon??''}${h.rank}`).join(' '):'まだありません（30日ごとに評価）'}`;host.append(head);
@@ -1193,3 +1212,27 @@ setInterval(()=>{try{achievementsTick();}catch(e){console.error(e);}},1500);
 const toastQ=[];let toastBusy=false;
 function toast(title,sub=''){toastQ.push([title,sub]);if(!toastBusy)nextToast();}
 function nextToast(){const n=toastQ.shift();const t=el('toastBanner');if(!n||!t){toastBusy=false;return;}toastBusy=true;t.innerHTML='';const b=document.createElement('b');b.textContent=n[0];const sm=document.createElement('small');sm.textContent=n[1];t.append(b,sm);t.classList.add('show');setTimeout(()=>{t.classList.remove('show');setTimeout(nextToast,300);},2600);}
+
+// v4.1 campaigns UI (city panel)
+function renderCampaigns(){const host=el('campaignList');if(!host)return;const yr=seasonOf(game.day).year,n=game.residents.length,ac=activeCampaign(colony,game.day);const sig=JSON.stringify([ac?.id,ac?.until,game.money>>5,n,yr,game.day]);if(host.dataset.sig===sig)return;host.dataset.sig=sig;host.replaceChildren();
+ for(const c of CAMPAIGNS){const cost=campaignCost(c,n,yr);const row=document.createElement('div');row.className='order-row'+(ac?.id===c.id?' running':'');
+  row.innerHTML=`<span class="oi">${c.icon}</span><span><b>${c.name}</b><small>${c.desc}</small></span><b class="or">${ac?.id===c.id?`実施中 残${ac.until-game.day+1}日`:cost+'G'}</b>`;
+  const b=document.createElement('button');b.textContent=ac?.id===c.id?'実施中':'実施';b.disabled=!!ac||game.money<cost;
+  b.addEventListener('click',()=>{const r=startCampaign(colony,game.money,c.id,game.day,n,yr);if(!r.ok){status(r.reason);return;}colony=r.colony;game={...game,money:r.money};moneyChange(-r.cost,'宣伝',`${c.name}（${c.days}日間）`);sfx('levelup');floatAtKind('home',`${c.icon}宣伝開始！`,'#ffd0f0');toast(`${c.icon} ${c.name}を開始！`,c.desc);updateEconomy();saveNow();renderCampaigns();});
+  row.append(b);host.append(row);}}
+PANEL_PAINTERS.city=[...(PANEL_PAINTERS.city??[]),renderCampaigns];
+
+// v4.1 town: combo discovery + rank-up fanfare (checked daily and after building)
+function townEvents(){const city=CITY.ensureCity(surfaceEconomy).city;const seen=new Set(colony.combosFound??[]);
+ for(const c of TOWN.activeCombos(city)){if(seen.has(c.id))continue;colony={...colony,combosFound:[...(colony.combosFound??[]),c.id]};
+  for(const k of c.shops){const l=CITY.LOTS.find(x=>city.lots[x.id]?.facility===k);if(l)floatAt('surface',l.x,l.y,`${c.icon}コンボ！`,'#ffb0e0');}
+  showNotice(`✨ コンボ発見！ ${c.icon}${c.name}`,`${c.shops.map(k=>CITY.LOT_FACILITIES[k]?.icon+CITY.LOT_FACILITIES[k]?.name).join(' ＋ ')} がそろった！\n組み合わせたお店の売上 +${Math.round(c.bonus*100)}%\n（発見 ${(colony.combosFound??[]).length}/${TOWN.COMBOS.length}）`);sfx('levelup');}
+ const r=TOWN.townRank(city);if(r.stars>(colony.townStars??1)){colony={...colony,townStars:r.stars};const bonus=r.stars*400;game={...game,money:game.money+bonus};moneyChange(bonus,'目標ボーナス',`街ランク★${r.stars}`);
+  showNotice(`🎉 街ランクアップ！ ${'★'.repeat(r.stars)}「${r.name}」`,`ゾンビたちの店で街がにぎわってきた！\n全店の売上 +${(r.stars-1)*8}%\nお祝い金 +${bonus}G${r.next?`\n\n次の「${r.next.name}」まで あと${r.next.need-r.score}点（地区・店のレベル・コンボ・繁栄度で上がる）`:''}`);sfx('levelup');}}
+function renderTown(){const host=el('townBoard');if(!host)return;const city=CITY.ensureCity(surfaceEconomy).city;const r=TOWN.townRank(city);const found=new Set(colony.combosFound??[]);
+ const sig=JSON.stringify([r.score,[...found],TOWN.builtKinds(city)]);if(host.dataset.sig===sig)return;host.dataset.sig=sig;
+ const pct=r.next?Math.round((r.score-r.need)/(r.next.need-r.need)*100):100;
+ host.innerHTML=`<div class="town-rank"><b>${'★'.repeat(r.stars)}${'☆'.repeat(5-r.stars)} ${r.name}</b><small>街の評価 ${r.score}点${r.next?` ／ 次の「${r.next.name}」まで${r.next.need-r.score}点`:'（最高ランク）'}　全店の売上+${(r.stars-1)*8}%</small><i style="--p:${pct}%"></i></div>
+ <div class="combo-grid">${TOWN.COMBOS.map(c=>found.has(c.id)?`<span class="got">${c.icon}${c.name}<em>+${Math.round(c.bonus*100)}%</em></span>`:`<span>❔ ${CITY.LOT_FACILITIES[c.shops[0]]?.icon}＋？</span>`).join('')}</div>
+ <small class="market-hint">空き地を借りてお店を建てよう。相性の良い2店がそろうと「コンボ」で売上アップ。お店は増築でLv5まで育ちます。</small>`;}
+PANEL_PAINTERS.city=[...(PANEL_PAINTERS.city??[]),renderTown];

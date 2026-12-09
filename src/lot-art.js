@@ -63,3 +63,38 @@ export function drawLotFacility(ctx,kind,cx,cy,t=0){
   {const [x,y]=P(cx,cy,28,10);ctx.strokeStyle='#f0a030';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-10,y-2);ctx.lineTo(x+4,y+6);ctx.stroke();}
   return;}
 }
+// v4.1 shops: one shared shopfront renderer, tinted per shop. Each level adds a floor.
+const SHOP_LOOK={
+ takoyaki:{wall:['#e8a050','#c87830','#a05e22','#4a2a10'],roof:'#7a2a1a',awn:['#e84a3a','#fff2e0'],prop:'steam'},
+ laundry: {wall:['#d8e6f0','#a8c0d4','#86a0b8','#3a4a5a'],roof:'#4a6a8a',awn:['#4ab0e0','#ffffff'],prop:'bubbles'},
+ cafe:    {wall:['#a07850','#7a5634','#5e4026','#2a1a0e'],roof:'#3a2a1a',awn:['#2f6b4a','#f0e8d0'],prop:'steam'},
+ books:   {wall:['#8a6a4a','#6a4e34','#523c28','#2a1e12'],roof:'#4a2a20',awn:['#7a3040','#e8d8b0'],prop:null},
+ boutique:{wall:['#f0d8e0','#d0a8b8','#b08898','#4a3040'],roof:'#6a3050',awn:['#d04a8a','#fff0f6'],prop:'sparkle'},
+ bath:    {wall:['#e8e0d0','#c8bca8','#a89c88','#4a4030'],roof:'#3a4a6a',awn:['#2a4a8a','#e0e8ff'],prop:'chimney'},
+ flower:  {wall:['#f0f0e0','#d0d4c0','#b0b4a0','#4a5040'],roof:'#4a7a3a',awn:['#f08aa8','#fff8e8'],prop:'flowers'},
+ ramen:   {wall:['#d84a3a','#a8322a','#86261e','#3a100c'],roof:'#2a1a1a',awn:['#f0d040','#2a1a1a'],prop:'steam'},
+ arcade:  {wall:['#4a3a8a','#342a6a','#261e50','#120c28'],roof:'#1a1030',awn:['#30e0f0','#f040c0'],prop:'neon'},
+ karaoke: {wall:['#6a2a7a','#4e1e5a','#3a1644','#1a0a20'],roof:'#2a0a30',awn:['#f0d040','#d040a0'],prop:'neon'},
+ hotel:   {wall:['#c8ccd8','#a0a6b6','#80869a','#30343e'],roof:'#3a3e4a',awn:['#3a5ac0','#e0e8ff'],prop:'neon'},
+};
+export function drawShop(ctx,kind,cx,cy,t=0,level=1,icon=''){
+ const L0=SHOP_LOOK[kind];if(!L0)return false;const lv=Math.max(1,Math.min(5,level|0)),h=22+lv*7;
+ pad(ctx,cx,cy,'#9a948a','#6e6a62',4);shadow(ctx,cx,cy,-24,22,-20,16);
+ box(ctx,cx,cy,-24,22,-20,16,h,L0.wall,{
+  left:L=>{const fh=22/h;
+   quad(ctx,L,.08,.92,.04,fh*.86,'#1c2028');quad(ctx,L,.12,.5,.1,fh*.8,'#ffe9a8');quad(ctx,L,.56,.88,.06,fh*.84,'#3a2a1a');
+   ctx.globalAlpha=.25+.15*Math.sin(t*2+cx);quad(ctx,L,.12,.5,.1,fh*.8,'#ffffff');ctx.globalAlpha=1;
+   for(let i=0;i<6;i++)quad(ctx,L,.04+i*.155,.04+(i+1)*.155,fh*.9,fh*1.05,L0.awn[i%2]);
+   for(let f=1;f<lv;f++){const b=(22+f*7-6)/h;for(let w=0;w<3;w++)quad(ctx,L,.12+w*.28,.3+w*.28,b,b+4/h,((w+f+Math.floor(t))%5)?'#ffe08a':'#6a6a7a');}},
+  right:R=>{const fh=22/h;quad(ctx,R,.2,.8,.12,fh*.7,'#2a3040');for(let f=1;f<lv;f++){const b=(22+f*7-6)/h;quad(ctx,R,.25,.75,b,b+4/h,'#ffe08a');}},
+  top:T=>{quad(ctx,T,.05,.95,.05,.95,L0.roof);}});
+ // sign with icon
+ {const [x,y]=P(cx,cy,-2,-2,h+4);ctx.fillStyle='#2a1e12';ctx.fillRect(x-11,y-10,22,13);ctx.fillStyle='#f6e8c8';ctx.fillRect(x-10,y-9,20,11);ctx.font='9px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(icon,x,y-3);
+  if(lv>1){ctx.fillStyle='#f0d040';ctx.font='bold 7px system-ui';ctx.fillText('Lv'+lv,x+15,y-8);}}
+ const [px,py]=P(cx,cy,20,-16,h);
+ if(L0.prop==='steam'||L0.prop==='chimney'){if(L0.prop==='chimney'){ctx.fillStyle='#6a5a4a';ctx.fillRect(px-3,py-14,6,14);}for(let i=0;i<3;i++){const p=(t*.6+i/3)%1;ctx.fillStyle=`rgba(255,255,255,${.5*(1-p)})`;ctx.beginPath();ctx.arc(px+Math.sin(t+i)*3,py-16-p*16,2+p*4,0,Math.PI*2);ctx.fill();}}
+ if(L0.prop==='bubbles'){for(let i=0;i<4;i++){const p=(t*.5+i/4)%1;ctx.strokeStyle=`rgba(180,230,255,${1-p})`;ctx.beginPath();ctx.arc(px-10+i*5,py-4-p*18,1.5+p*2,0,Math.PI*2);ctx.stroke();}}
+ if(L0.prop==='neon'){const on=Math.sin(t*5+cx)>-.6;ctx.fillStyle=on?L0.awn[0]:'#3a3a4a';const [nx,ny]=P(cx,cy,-24,-6,h-6);ctx.fillRect(nx-3,ny-12,4,14);if(on){ctx.globalAlpha=.35;ctx.fillRect(nx-6,ny-15,10,20);ctx.globalAlpha=1;}}
+ if(L0.prop==='sparkle'){const p=(t%1.4)/1.4;ctx.fillStyle=`rgba(255,240,180,${1-p})`;ctx.fillRect(px-12,py-8-p*6,2,2);ctx.fillRect(px-6,py-14+p*4,2,2);}
+ if(L0.prop==='flowers'){for(let i=0;i<5;i++){const [x,y]=P(cx,cy,-20+i*8,18);ctx.fillStyle='#3a7a2a';ctx.fillRect(x-1,y-5,2,5);ctx.fillStyle=['#f05a8a','#f0d040','#ffffff','#d05af0','#f08a40'][i];ctx.fillRect(x-2,y-8,4,3);}}
+ return true;}

@@ -46,7 +46,7 @@ export function evaluateSeason(m, year=1){
   const parts=[
     { id:'people', icon:'🧟', name:'住民', score:clamp(Math.round(m.residents/(8*g)*20),0,20), detail:`${m.residents}人` },
     { id:'mood',   icon:'😊', name:'満足度', score:clamp(Math.round((m.happiness-30)/60*20),0,20), detail:`平均${Math.round(m.happiness)}` },
-    { id:'money',  icon:'💰', name:'稼ぎ', score:clamp(Math.round(m.profit/(2500*g)*20),0,20), detail:`季節の収支 ${m.profit>=0?'+':''}${Math.round(m.profit)}G` },
+    { id:'money',  icon:'💰', name:'稼ぎ', score:clamp(Math.round(m.profit/(7000*g)*20),0,20), detail:`季節の売上 ${Math.round(m.profit)}G` },
     { id:'tech',   icon:'🧪', name:'研究', score:clamp(Math.round(m.researchGained/(4*g)*12+m.researchTotal/47*8),0,20), detail:`この季節+${m.researchGained}件（計${m.researchTotal}）` },
     { id:'town',   icon:'🏙️', name:'街と事業', score:clamp(Math.round(m.districts*2+m.projectStages*2+m.ordersGained*1.5),0,20), detail:`区画${m.districts}・計画${m.projectStages}段・納品+${m.ordersGained}` },
   ];
