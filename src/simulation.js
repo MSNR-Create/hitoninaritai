@@ -81,11 +81,11 @@ export function stepGame(old){
       r.action=r.strikeDays>0?'ストライキ中':'帰宅中';
     }
     const eaten=0; // Communal distribution is handled by advanceColony once per day.
-    s.money+=income;s.food+=harvest;
+    harvest=Math.round(harvest*((s.mods??{}).farmMul??1));s.money+=income;s.food+=harvest;
     // v2.5 balance: exposure counts half; alert also cools by 10% of its level each day.
     // v3.0: alert drifts toward a baseline set by tonight's exposure, plus daily rumor noise — it lives in the middle range
     // and spikes with incidents instead of pinning at 0 or 100.
-    {const base=Math.max(0,6+exposure*2.2);const noise=(((s.day*2654435761)>>>0)%9)-3;
+    {const base=Math.max(0,6+exposure*2.2)*((s.mods??{}).alertMul??1);const noise=(((s.day*2654435761)>>>0)%9)-3;
      s.alert=clamp100(Math.round(s.alert+(base-s.alert)*.22+noise-((s.mods??{}).alertDecay??0)));}
     s.lastReport={shortShift,townJobs:slots,day:s.day,income,harvest,salvage,shoppers,eaten,exposure,food:s.food,money:s.money};
     s.events.push(`第${s.day}日 朝：収入+${income}G、調達+${harvest}、調達品は共同倉庫へ`);

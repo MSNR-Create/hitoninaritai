@@ -31,6 +31,7 @@ export function runProduction(inventory,money,workers,facilities,opts={}){
   for(const [k,v] of Object.entries(r.in))inv[k]-=v;const out={...r.out};
   if(r.facility==='kitchen'&&out.food){if((inv.spices??0)>=1){inv.spices--;out.food+=2;}out.food+=mods.kitchenBonus??0;}
   if(id==='composting')out.compost+=mods.compostBonus??0;
+  if(mods.farmMul&&mods.farmMul!==1)for(const k of ['vegetables','mushrooms','food'])if(out[k]&&r.facility!=='kitchen')out[k]=Math.round(out[k]*mods.farmMul);
   for(const [k,v] of Object.entries(out))inv[k]=(inv[k]??0)+v;cash-=r.fee;slots[r.facility]--;
   log.push({worker:who,ok:true,recipe:id,name:r.name,out,fee:r.fee,building:curB});return true;};
  for(const w of workers){

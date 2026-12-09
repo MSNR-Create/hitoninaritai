@@ -17,6 +17,8 @@ import { clearSpriteCache } from './sprites.js';
 import { PROJECTS, projectById, stageOf, projectUnlocked, unlockText, fundStage, projectBonuses } from './projects.js';
 import { refreshOrders, deliverOrder } from './orders.js';
 import { GOALS, currentGoal } from './guide.js';
+import { seasonOf, seasonEnded, applySeasonMods, evaluateSeason, SEASONS } from './seasons.js';
+import { ACHIEVEMENTS, newlyUnlocked } from './achievements.js';
 import { dailyInfrastructure, upkeepOf, POWER_USE, synergyTotals, synergiesFor, previewSynergies, inShopRange, shopDistance, SHOP_RANGE, shopRangeTiles } from './infrastructure.js';
 import { unlockAudio, setMusic, sfx, setAudio, audioPrefs, EVENT_SFX } from './audio.js';
 import { FACILITY_DEFS, ITEMS, SELL, BUILD_CATEGORIES, TOOLS, RECIPES as CAT_RECIPES, recipesFor } from './catalog.js';
@@ -468,7 +470,7 @@ function updateEconomy(){updateBuildButtons();
   const clockInfo=formattedGameClock(game.day,game.tick);
   el('dayValue').textContent=clockInfo.dateTime;
   el('gameDateLabel').textContent=clockInfo.dateTime;
-  el('gamePhaseLabel').textContent=`${clockInfo.phase} · 1日120秒`;
+  {const se=seasonOf(game.day);el('gamePhaseLabel').textContent=`${se.year}年目 ${se.icon}${se.name} ${se.dayInSeason}/30日 · ${clockInfo.phase}`;el('gamePhaseLabel').title=se.tip;}
   el('progressValue').textContent=`${clock}/120 秒`;
   const message=game.lastReport?`前日：+${game.lastReport.income}G / 調達 +${game.lastReport.harvest} / 配給不足 ${colony.report?.shortage??0}体 / 地上賃料 -${lastRentDue}G`:'仕事を選び、夜になると成果が反映されます。';
   el('reportValue').textContent=message;
@@ -631,7 +633,7 @@ const beforeTickMoney=game.money;worlds.underground.homeBonus=currentMods().home
       {const ck=game.tick%120;if(ck===0)sfx('dawn');if(ck===60)sfx('dusk');setMusic(colony.gameOver?null:(game.alert>=70||(colony.starveDays??0)>=3)?'danger':ck>=60?'night':'day');if(ck>=60)worlds.underground.workPlaces=Object.fromEntries(staffing(game.residents).posts.flatMap(p=>p.workers.map(r=>[r.name,p.b.id])));
        if(ck===50&&!Object.keys(colony.shoppingList??{}).length){if(colony.completedResearch.includes('autoprocure')||game.day<=3){autoProcure(game.day<=3?2:9);updateColonyPanel(game.day<=3?'🛒 最初の3日間は調達当番が控えめに自動で買い出しします（4日目から相談に来ます）。':'🤖 自動調達：不足する食料・資材を買い出しリストに入れました。');}else if(procureOpenedDay!==game.day)openProcure(true);}}
       if(game.day!==economyDay){
-        const completedDay=game.day-1;moneyChange(game.money-beforeTickMoney,'アルバイト','外部勤務の報酬',completedDay);const beforeEventsMoney=game.money;
+        const completedDay=game.day-1;moneyChange(game.money-beforeTickMoney,'アルバイト','外部勤務の報酬',completedDay);if(game.money>beforeTickMoney){colony={...colony,stats:{...(colony.stats??{}),wages:(colony.stats?.wages??0)+game.money-beforeTickMoney}};floatAtKind('home',`💴+${game.money-beforeTickMoney}G`,'#c8ffb0');}const beforeEventsMoney=game.money;
         let refusedNote=[];const caps=ST.capacities(worlds.underground);
         {const t=ST.intake(colony.inventory,'food',game.lastReport.harvest,caps);colony={...colony,inventory:t.inventory};if(t.refused)refusedNote.push(`食料${t.refused}個（食料庫が満杯）`);}
         // v2.0: salvage → production chain, then colonist growth & body maintenance
@@ -643,15 +645,15 @@ const beforeTickMoney=game.money;worlds.underground.homeBonus=currentMods().home
          colony={...colony,shoppingList:list};if(got.length)shoppingNote=`🛒買い出し：${got.join(' ')}`;else shoppingNote='';}
         // v3.5 infrastructure: every facility has upkeep, powered ones need the grid (generators burn fuel), newest lose power first.
         {const inf=dailyInfrastructure(worlds.underground,colony.inventory);worlds.underground.unpowered=inf.unpowered;
-         game={...game,money:game.money-inf.upkeep};if(inf.upkeep)moneyChange(-inf.upkeep,'施設維持費',`地下施設${inf.lines.length}棟の維持費`,completedDay);
+         const upk=Math.round(inf.upkeep*(currentMods().upkeepMul??1));game={...game,money:game.money-upk};if(upk)moneyChange(-upk,'施設維持費',`地下施設${inf.lines.length}棟の維持費${upk>inf.upkeep?'（冬の暖房込み）':''}`,completedDay);
          colony={...colony,inventory:{...colony.inventory,fuel:(colony.inventory.fuel??0)-inf.fuelUsed,batteries:(colony.inventory.batteries??0)-inf.battUsed},infra:{upkeep:inf.upkeep,supply:inf.supply,demand:inf.demand,off:[...inf.unpowered]}};
          if(inf.unpowered.size)refusedNote.push(`電力不足で${inf.unpowered.size}棟が停止（発電所・燃料を増やす）`);}
         if(game.lastReport.salvage){const t=ST.intake(colony.inventory,'salvage',game.lastReport.salvage,caps);colony={...colony,inventory:t.inventory};if(t.refused)refusedNote.push(`回収物${t.refused}個（資材置き場が満杯）`);}
         {const facs=Object.fromEntries(Object.keys(FACILITY_DEFS).map(k=>[k,connectedKind(k)]));const ex=r=>C.hasTrait(r,'dexterous')&&((r.id*7+completedDay*3)%10)<3;const sf=staffing(game.residents);const workers=[...sf.posts.flatMap(p=>p.workers.map(r=>({name:r.name,extra:ex(r),facility:p.b.kind,recipe:p.plan.recipe,building:p.b.id}))),...sf.left.map(r=>({name:r.name,extra:ex(r)}))];
-         if(workers.length||facs.automation){const pr=runProduction(colony.inventory,game.money,workers,facs,{grid:true,prefs:colony.recipePrefs??{},caps:ST.capacities(worlds.underground),goodsTotal:ST.goodsTotal,mods:currentMods(),shift:2,slotsPer:4});colony={...colony,inventory:{...colony.inventory,...pr.inventory}};game={...game,money:pr.money};if(pr.fees)moneyChange(-pr.fees,'施設維持費','素材加工の処理費',completedDay);productionLog=pr.log;}else productionLog=[];}
+         if(workers.length||facs.automation){const pr=runProduction(colony.inventory,game.money,workers,facs,{grid:true,prefs:colony.recipePrefs??{},caps:ST.capacities(worlds.underground),goodsTotal:ST.goodsTotal,mods:currentMods(),shift:2,slotsPer:4});colony={...colony,inventory:{...colony.inventory,...pr.inventory}};game={...game,money:pr.money};if(pr.fees)moneyChange(-pr.fees,'施設維持費','素材加工の処理費',completedDay);productionLog=pr.log;trackProduction(pr.log);}else productionLog=[];}
         // v3.8: ship surplus crafted goods (keeps a small reserve; at most 6 of each per day)
         if(colony.shipping!==false){let earned=0;const sold=[];const inv={...colony.inventory};const hold=reservedGoods();for(const [k,[price,keep]] of Object.entries(SELL)){const n=Math.min(6,Math.max(0,(inv[k]??0)-Math.max(keep,hold[k]??0)));if(n>0){inv[k]-=n;earned+=n*price;sold.push(`${ITEMS[k].icon}${n}`);}}
-         if(earned){colony={...colony,inventory:inv,lastShip:{earned,sold}};game={...game,money:game.money+earned};moneyChange(earned,'製品出荷',`余剰品の出荷 ${sold.join(' ')}`,completedDay);}else colony={...colony,lastShip:null};}
+         if(earned){colony={...colony,inventory:inv,lastShip:{earned,sold}};game={...game,money:game.money+earned};floatAtKind('warehouse',`📦+${earned}G`,'#ffe08a');moneyChange(earned,'製品出荷',`余剰品の出荷 ${sold.join(' ')}`,completedDay);}else colony={...colony,lastShip:null};}
         {const cd=C.dailyColonists(game.residents,{washSlots:connectedKind('wash')*2,care:colony.inventory.care??0,decayRelief:(currentMods().impulseRelief?0.3:0)+currentMods().decayRelief});
          game={...game,residents:cd.residents,alert:Math.min(100,game.alert+cd.alertAdd)};colony={...colony,inventory:{...colony.inventory,care:(colony.inventory.care??0)-cd.careUsed}};lastColonistReport=cd;{const users={},w=worlds.underground;const need=game.residents.filter(r=>(r.decay??0)>=15).sort((a,b)=>(b.decay??0)-(a.decay??0));for(const [k,per] of [['wash',2],['repair',2],['cooler',4]])for(const b of w.buildings.filter(b=>b.kind===k&&w.connectivity?.[b.id]))for(let i=0;i<per*(b.level??1);i++){const r=need.shift();if(r)users[r.name]=b.id;}w.facilityUsers=users;}
          {const counts=Object.fromEntries(['lounge','theater','cooler','repair','security'].map(k=>[k,connectedKind(k)]));const fx=dailyFacilityEffects(game.residents,colony.inventory,counts,{outsideWorkers:game.residents.filter(r=>C.OUTSIDE.has(r.activeJob)).length,stage:colony.stage});
@@ -667,11 +669,13 @@ const beforeTickMoney=game.money;worlds.underground.homeBonus=currentMods().home
          const a=homeAssignments(game,worlds.underground);const far=new Set(worlds.underground.buildings.filter(b=>b.kind==='home'&&!inShopRange(worlds.underground,b)).map(b=>b.id));
          game={...game,residents:game.residents.map(r=>{let imp=(r.impulse??0)+sy.impulse;let dec=(r.decay??0)+sy.decay;if(far.has(a[r.id]?.id))imp+=4;return {...r,impulse:Math.max(0,Math.min(100,imp)),decay:Math.max(0,dec)};})};
          if(far.size)refusedNote.push(`配給所が遠い住居が${far.size}棟（衝動+4/日）`);}
+        // v4.0 seasons: report card at the end of each 30-day season, then the next season's tip
+        if(seasonEnded(completedDay))seasonReport(completedDay);
         // v3.9 project bonuses, orders, guide
         {const pb=projectBonuses(colony);
          if(pb.decayMul<1)game={...game,residents:game.residents.map(r=>({...r,decay:Math.max(0,(r.decay??0)-(1-pb.decayMul)*2.2)}))};
          if(pb.alertCut)game={...game,alert:Math.max(0,game.alert-pb.alertCut)};
-         colony={...colony,orderBoard:refreshOrders(colony.orderBoard??{},completedDay+1,producibleGoods())};
+         colony={...colony,orderBoard:refreshOrders(colony.orderBoard??{},completedDay+1,producibleGoods(),currentMods().orderMul??1)};
          const warn=game.residents.some(r=>(r.decay??0)>=60)&&!connectedKind('wash');if(warn&&(colony.decayWarnDay??-99)<completedDay-8){colony={...colony,decayWarnDay:completedDay};showNotice('🧟 腐敗が進んでいます',`腐敗が90を超えると外で働けなくなり、収入が止まります。研究「衛生管理Ⅰ」→「洗浄台」を建てて毎朝洗いましょう。休ませると腐敗の進みは半分になります。`);}}
         // v3.5 zombie hunters: a few days of high alert can bring a raid at dawn; defence comes from guards, security rooms and gates.
         {const hi=game.alert>=60?(colony.highAlertDays??0)+1:0;colony={...colony,highAlertDays:hi};const has=id=>colony.completedResearch.includes(id);
@@ -681,7 +685,7 @@ const beforeTickMoney=game.money;worlds.underground.homeBonus=currentMods().home
          const roll=((completedDay*2654435761)>>>0)%100;
          if(hi===1&&has('cameras'))showNotice('📹 監視カメラが不審な人影を捉えた',`ゾンビバスターらしき人間が街を嗅ぎ回っています。警戒度が高いままだと数日内に襲撃されるかもしれません（防衛力${defense}／予想戦力${attack}）。見張りを増やすか警戒度を下げましょう。`);
          if(((hi>=2&&roll<50)||(game.alert>=45&&roll<4&&completedDay>20))&&game.residents.length){colony={...colony,highAlertDays:0};
-          if(defense>=attack){const loot=Math.round(attack*4*(has('repel')?1.5:1));game={...game,money:game.money+loot,alert:Math.max(0,game.alert-20)};moneyChange(loot,'事件・補償','ゾンビバスター撃退の戦利品',completedDay);sfx('levelup');
+          if(defense>=attack){const loot=Math.round(attack*4*(has('repel')?1.5:1));colony={...colony,stats:{...(colony.stats??{}),raidsWon:(colony.stats?.raidsWon??0)+1}};game={...game,money:game.money+loot,alert:Math.max(0,game.alert-20)};moneyChange(loot,'事件・補償','ゾンビバスター撃退の戦利品',completedDay);sfx('levelup');
            showNotice('🛡️ ゾンビバスターを撃退！',`夜明け前、武装した人間たちが地下へ踏み込んできたが、見張り${patrols}人と防衛設備で追い返した（防衛力${defense}／敵${attack}）。落とし物 ${loot}G を回収。警戒度−20。`);}
           else{const loss=Math.max(50,Math.round(Math.max(0,game.money)*.15));let caught=null;if(defense<attack*.6&&game.residents.length>1){const v=game.residents[(roll+completedDay)%game.residents.length];caught=v.name;game={...game,residents:game.residents.filter(r=>r.id!==v.id)};social=recordDeaths(social,completedDay,[v.name]);}
            game={...game,money:game.money-loss,alert:Math.max(0,game.alert-10)};moneyChange(-loss,'事件・補償','ゾンビバスターの襲撃被害',completedDay);
@@ -698,7 +702,7 @@ const beforeTickMoney=game.money;worlds.underground.homeBonus=currentMods().home
         if(relation.conversion){colony={...colony,conversionCount:colony.conversionCount+1,nextResidentId:relation.conversion.id+1,inventory:{...colony.inventory,food:colony.inventory.food-2},report:{...colony.report,newFollowerName:relation.conversion.name}};game={...game,events:[...game.events,`${relation.conversion.name}が${relation.conversion.by}の眷属になった`].slice(-12)};}
         game={...game,food:colony.inventory.food};
         const todaysScenes=eventsForDay(0,social,colony,game).filter(e=>(e.kind==='incident'||e.kind==='research'||!prevHistoryIds.has(e.id))&&(e.kind!=='research'||!hadResearch));queueScenes(todaysScenes);updateEndingPanel();
-        moneyChange(game.money-beforeEventsMoney2,'事件・補償','対人事件・住民イベント',completedDay);const surfaceResult=advanceSurfaceEconomy({...surfaceEconomy,bonusTrust:projectBonuses(colony).trust},game,owned,rented,completedDay);surfaceEconomy=surfaceResult.surface;
+        moneyChange(game.money-beforeEventsMoney2,'事件・補償','対人事件・住民イベント',completedDay);const surfaceResult=advanceSurfaceEconomy({...surfaceEconomy,bonusTrust:projectBonuses(colony).trust+(currentMods().seasonTrust??0)},game,owned,rented,completedDay);surfaceEconomy=surfaceResult.surface;
         {const prevHumans=surfaceResult.surface.humans,before=surfaceEconomy;const ownedHousing=RENTALS.filter(p=>(owned.includes(p.id)||rented.includes(p.id))&&PROPERTY_ROLES[p.id]?.capacity).reduce((n,p)=>n+PROPERTY_ROLES[p.id].capacity,0);
          const ct=CITY.advanceCity({...surfaceEconomy,humans:(before.humansPrev??prevHumans)},game.alert,completedDay,{ownedHousing,businesses:owned.length+rented.length});
          surfaceEconomy={...ct.surface,humansPrev:ct.surface.humans};game={...game,money:game.money+ct.money,alert:Math.min(100,game.alert+ct.alertAdd)};
@@ -739,7 +743,7 @@ function render(t){
   // v3.4 self-heal: re-measure when the frame size drifted (e.g. iframe hidden then shown) and skip while the context is lost.
   {const cw=viewport.clientWidth,ch=viewport.clientHeight;if(cw&&ch&&(Math.abs(cw-bounds.width)>1||Math.abs(ch-bounds.height)>1||!canvas.width))frameSize();}
   if(ctx.isContextLost?.()){raf=requestAnimationFrame(render);return;}
-  if(bounds.width&&bounds.height){positionRotateButton();ctx.setTransform(dpr,0,0,dpr,0,0);{const cty=CITY.ensureCity(surfaceEconomy).city;worlds.surface.lotDefs=CITY.LOTS;worlds.surface.lotState=cty.lots;worlds.surface.lotOpen=(x,y)=>{const l=lotAt(x,y);return !!l&&CITY.lotOpen(cty,l);};}try{drawScene(ctx,worlds[state.layer],state.view,state.selected[state.layer],(t-state.started)/1000,bounds,game,placement);}catch(err){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.fillStyle='rgba(120,30,30,.85)';ctx.fillRect(8,bounds.height-58,bounds.width-16,50);ctx.fillStyle='#fff';ctx.font='12px system-ui';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('描画エラー：'+String(err?.message??err).slice(0,60),16,bounds.height-52);ctx.fillText('この画面のスクショを送ってください',16,bounds.height-34);if(!window.__drawErr){window.__drawErr=err;console.error(err);}}}
+  if(bounds.width&&bounds.height){positionRotateButton();ctx.setTransform(dpr,0,0,dpr,0,0);{const cty=CITY.ensureCity(surfaceEconomy).city;worlds.surface.lotDefs=CITY.LOTS;worlds.surface.lotState=cty.lots;worlds.surface.lotOpen=(x,y)=>{const l=lotAt(x,y);return !!l&&CITY.lotOpen(cty,l);};}worlds.surface.season=seasonOf(game.day).id;try{drawScene(ctx,worlds[state.layer],state.view,state.selected[state.layer],(t-state.started)/1000,bounds,game,placement);}catch(err){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.fillStyle='rgba(120,30,30,.85)';ctx.fillRect(8,bounds.height-58,bounds.width-16,50);ctx.fillStyle='#fff';ctx.font='12px system-ui';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('描画エラー：'+String(err?.message??err).slice(0,60),16,bounds.height-52);ctx.fillText('この画面のスクショを送ってください',16,bounds.height-34);if(!window.__drawErr){window.__drawErr=err;console.error(err);}}}
   raf=requestAnimationFrame(render);
 }
 document.addEventListener('visibilitychange',()=>{
@@ -762,7 +766,7 @@ viewport.appendChild(el('selectionPanel'));
 const sheet=document.createElement('div');sheet.id='mapSheet';sheet.className='map-sheet';sheet.hidden=true;
 const sheetHeader=document.createElement('div');sheetHeader.className='sheet-header';sheetHeader.innerHTML='<strong id="sheetTitle">メニュー</strong><button type="button" id="sheetClose" aria-label="パネルを閉じる">×</button>';
 const sheetBody=document.createElement('div');sheetBody.className='sheet-body';sheet.append(sheetHeader,sheetBody);viewport.append(sheet);
-const titles={projects:'大型プロジェクト',city:'街の発展',property:'不動産・空き地',supply:'資材・生産',jobs:'仕事と住民',build:'地下建設',research:'研究ツリー',market:'フリマ経営',social:'人間関係',settings:'設定・セーブ'};
+const titles={achievements:'実績・季節の評価',projects:'大型プロジェクト',city:'街の発展',property:'不動産・空き地',supply:'資材・生産',jobs:'仕事と住民',build:'地下建設',research:'研究ツリー',market:'フリマ経営',social:'人間関係',settings:'設定・セーブ'};
 for(const section of [...document.querySelectorAll('.game-panel > [data-screen]')])sheetBody.append(section);
 function showPanel(id){
  const oldSheetHeight=sheet.hidden?0:sheet.getBoundingClientRect().height;
@@ -931,7 +935,7 @@ function updateCityPanel(){
 }
 function connectedKind(kind){return worlds.underground.buildings.filter(b=>b.kind===kind&&worlds.underground.connectivity?.[b.id]&&!worlds.underground.unpowered?.has(b.id)).reduce((n,b)=>n+(b.level??1),0);}
 function connectedLabs(){return worlds.underground.buildings.filter(b=>b.kind==='lab'&&worlds.underground.connectivity?.[b.id]&&!worlds.underground.unpowered?.has(b.id)).length;}
-function currentMods(){return researchMods(colony.completedResearch);}
+function currentMods(){return applySeasonMods(researchMods(colony.completedResearch),game.day);}
 function updateResearchPanel(note=''){
  const tree=el('researchTree');if(!tree)return;
  const st=researchState(colony),active=st.active?techById(st.active):null;
@@ -968,8 +972,11 @@ function updateTree(){updateResearchPanel();}
 showPanel(null);updateTree();
 
 // ===== v2.6: notices, famine, game over, raids =====
-function showNotice(title,body){sfx(/成功|💰/.test(title)?'coin':/💀|飢餓|🩸/.test(title)?'death':'bad');el('noticeTitle').textContent=title;el('noticeBody').textContent=body;const d=el('noticeDialog');if(!d.open)d.showModal();}
+const noticeQueue=[];
+// v4.0: notices queue instead of overwriting each other when several fire on the same morning
+function showNotice(title,body){const d0=el('noticeDialog');if(d0.open){if(noticeQueue.length<12&&!noticeQueue.some(n=>n[0]===title))noticeQueue.push([title,body]);return;}sfx(/成功|💰|達成|完成|撃退|🏆|🏅|評価|🌸|🌻|🍁|❄️/.test(title)?'coin':/💀|飢餓|🩸/.test(title)?'death':'bad');el('noticeTitle').textContent=title;el('noticeBody').textContent=body;const d=el('noticeDialog');if(!d.open)d.showModal();}
 el('noticeClose').addEventListener('click',()=>el('noticeDialog').close());
+el('noticeDialog').addEventListener('close',()=>{const n=noticeQueue.shift();if(n)setTimeout(()=>showNotice(...n),120);});
 function gameOver(title,body){sfx('gameover');setMusic(null);colony={...colony,gameOver:{title,body,day:game.day}};paused=true;syncClockButtons?.();
  el('gameOverTitle').textContent=`GAME OVER — ${title}`;el('gameOverBody').textContent=`${body}（第${game.day}日・資金${game.money}G）`;const d=el('gameOverDialog');if(!d.open)d.showModal();saveNow();}
 el('gameOverRestart').addEventListener('click',restartGame);
@@ -1097,6 +1104,7 @@ window.__zc={
   const r=tradeProperty(surfaceEconomy,owned,rented,id,action,game.money);if(!r.ok)return r.reason;surfaceEconomy=r.surface;owned=r.owned??owned;rented=r.rented??rented;game={...game,money:r.money};return 'ok';},
  give(m=0,items={}){game={...game,money:game.money+m};colony={...colony,inventory:{...colony.inventory,...items}};updateEconomy();},
  openRes(i){openColonist(game.residents[i].id);},openB(i){openBuilding(worlds.underground.buildings[i].id);},
+ meta(){return {seasons:colony.seasonHistory??[],ach:colony.achievements??[],stats:colony.stats??{},best:colony.bestRank??null};},
  orders(){return colony.orderBoard?.orders??[];},
  deliver(id){const r=deliverOrder(colony.orderBoard,colony.inventory,id);if(!r.ok)return r.reason;colony={...colony,inventory:r.inventory,orderBoard:r.state};game={...game,money:game.money+r.reward};moneyChange(r.reward,'製品出荷','注文納品');return 'ok';},
  fund(id){const r=fundStage(colony,game.money,id,projCtx());if(!r.ok)return r.reason??'no';colony=r.colony;game={...game,money:r.money};moneyChange(-r.cost,'建設','プロジェクト');updateEndingPanel();return 'ok';},
@@ -1133,7 +1141,7 @@ function renderOrders(){const host=el('orderList');if(!host)return;const board=c
  const rep=board.ordersDone??0;const f=document.createElement('small');f.textContent=`納品実績 ${rep}件（実績が増えると報酬が最大+40%）`;host.append(f);}
 function guideState(){return {openedJobs:!!colony.openedJobs,research:colony.completedResearch,active:researchState(colony).active,kinds:worlds.underground.buildings.filter(b=>worlds.underground.connectivity?.[b.id]).map(b=>b.kind),ordersDone:colony.orderBoard?.ordersDone??0,properties:owned.length+rented.length,districts:CITY.ensureCity(surfaceEconomy).city.districts.length,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),humanity:projectBonuses(colony).humanity};}
 function updateGoal(){const pill=el('goalPill');if(!pill)return;const done=colony.goalsDone??[];const st=guideState();
- for(const g of GOALS){if(done.includes(g.id))continue;if(g.done(st)){colony={...colony,goalsDone:[...done,g.id]};if(g.reward){game={...game,money:game.money+g.reward};moneyChange(g.reward,'目標ボーナス',`目標達成ボーナス：${g.title}`);}sfx('good');showNotice(`🎯 目標達成！ ${g.icon} ${g.title}`,g.reward?`ごほうび +${g.reward}G。次の目標が表示されます。`:'おめでとう！');saveNow();}break;}
+ for(const g of GOALS){if(done.includes(g.id))continue;if(g.done(st)){colony={...colony,goalsDone:[...done,g.id]};if(g.reward){game={...game,money:game.money+g.reward};moneyChange(g.reward,'目標ボーナス',`目標達成ボーナス：${g.title}`);}sfx('levelup');toast(`🎯 目標達成！ ${g.icon} ${g.title}${g.reward?` +${g.reward}G`:''}`,'次の目標を左上に表示しました');saveNow();}break;}
  const g=currentGoal(colony.goalsDone??[]);if(!g){pill.hidden=true;return;}pill.hidden=false;const n=(colony.goalsDone??[]).length;const txt=`🎯 ${n+1}/${GOALS.length} ${g.icon} ${g.title}`;if(pill.dataset.t!==txt){pill.dataset.t=txt;pill.innerHTML=`<b>${txt}</b><small>${g.hint}</small>`;}pill.dataset.panel=g.panel;}
 el('goalPill').addEventListener('click',()=>{const p=el('goalPill').dataset.panel;if(p)showPanel(p);});
 {const sp=showPanel;showPanel=function(id){if(id==='jobs'&&!colony.openedJobs)colony={...colony,openedJobs:true};const r=sp(id);uiTick();return r;};}
@@ -1150,3 +1158,38 @@ function reservedGoods(){const hold={};for(const o of colony.orderBoard?.orders?
 const PANEL_PAINTERS={jobs:[renderRaid,renderJobSlots],property:[renderPropertyList],supply:[renderOrders],projects:[renderProjects],research:[renderSampleButton]};
 function uiTick(){try{updateGoal();for(const f of PANEL_PAINTERS[currentPanel]??[])f();}catch(e){console.error(e);}}
 setInterval(uiTick,800);uiTick();
+
+// ===== v4.0: floating feedback, seasons report, achievements =====
+function floatAt(layer,x,y,text,color='#fff'){const w=worlds[layer];if(!w)return;const now=(performance.now()-state.started)/1000;w.floats=(w.floats??[]).filter(f=>now-f.born<2.6);
+ const stack=w.floats.filter(f=>f.x===x&&f.y===y&&now-f.born<1.2).length;w.floats.push({x,y,text,color,born:now+stack*.35});}
+function buildingCenter(b){return {x:b.x+Math.floor((b.w-1)/2),y:b.y+Math.floor((b.h-1)/2)};}
+function floatAtKind(kind,text,color){const w=worlds.underground;const b=w.buildings.find(x=>x.kind===kind&&w.connectivity?.[x.id])??w.buildings.find(x=>w.connectivity?.[x.id])??w.buildings[0];if(!b)return;const c=buildingCenter(b);floatAt('underground',c.x,c.y,text,color);}
+const CRAFTED=new Set(['toolkit','batteries','circuits','makeup','media','cleaner','sweets','parts','paper','fuel']);
+function trackProduction(log){let n=0,tool=false;const per={};for(const e of log??[]){if(!e.ok||!e.out)continue;for(const [k,v] of Object.entries(e.out)){if(CRAFTED.has(k))n+=v;if(k==='toolkit')tool=true;}if(e.building){const t=Object.entries(e.out).map(([k,v])=>`${ITEMS[k]?.icon??''}+${v}`).join(' ');if(t)(per[e.building]??=[]).push(t);}}
+ const w=worlds.underground;for(const [id,ts] of Object.entries(per)){const b=w.buildings.find(x=>x.id===id);if(b){const c=buildingCenter(b);floatAt('underground',c.x,c.y,ts.slice(0,2).join(' '),'#bfe8ff');}}
+ if(n||tool)colony={...colony,stats:{...(colony.stats??{}),crafted:(colony.stats?.crafted??0)+n,madeToolkit:(colony.stats?.madeToolkit||tool)}};}
+function seasonMetrics(){const happy=Number(el('moodValue').textContent)||moodOf(game);return {residents:game.residents.length,happiness:happy,money:game.money,research:colony.completedResearch.length,ordersDone:colony.orderBoard?.ordersDone??0};}
+function seasonReport(completedDay){const start=colony.seasonStart??{money:400,research:0,ordersDone:0};const m=seasonMetrics();const se=seasonOf(completedDay);
+ const ev=evaluateSeason({residents:m.residents,happiness:m.happiness,profit:m.money-start.money,researchGained:m.research-start.research,researchTotal:m.research,districts:CITY.ensureCity(surfaceEconomy).city.districts.length,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),ordersGained:m.ordersDone-start.ordersDone},se.year);
+ const hist=[...(colony.seasonHistory??[]),{year:se.year,season:se.id,rank:ev.rank,total:ev.total}].slice(-16);const prev=(colony.seasonHistory??[]).at(-1);
+ const order='SABCDE';const best=hist.reduce((b,h)=>order.indexOf(h.rank)<order.indexOf(b)?h.rank:b,'E');
+ colony={...colony,seasonHistory:hist,bestRank:best,seasonStart:{money:m.money+ev.prize,research:m.research,ordersDone:m.ordersDone}};game={...game,money:game.money+ev.prize};moneyChange(ev.prize,'目標ボーナス',`${se.year}年目${se.name}の評価 ${ev.rank}ランク`,completedDay);
+ const bar=v=>'■'.repeat(Math.round(v/4))+'□'.repeat(5-Math.round(v/4));
+ const lines=ev.parts.map(p=>`${p.icon}${p.name} ${bar(p.score)} ${p.score}/20　${p.detail}`).join('\n');
+ const diff=prev?`（前の季節 ${prev.rank}・${prev.total}点 → ${ev.total>=prev.total?'▲':'▼'}${Math.abs(ev.total-prev.total)}）`:'';
+ const next=seasonOf(completedDay+1);
+ showNotice(`🏆 ${se.year}年目 ${se.icon}${se.name}の評価：${ev.rank}ランク`,`「${ev.title}」 ${ev.total}点${diff}\n\n${lines}\n\nごほうび +${ev.prize}G\n\n次は${next.icon}${next.name}：${next.tip}`);
+ sfx('levelup');}
+function achStats(){const city=CITY.ensureCity(surfaceEconomy).city;const st=colony.stats??{};return {wagesTotal:st.wages??0,kinds:worlds.underground.buildings.filter(b=>worlds.underground.connectivity?.[b.id]).map(b=>b.kind),residents:game.residents.length,money:game.money,crafted:st.crafted??0,madeToolkit:!!st.madeToolkit,ordersDone:colony.orderBoard?.ordersDone??0,research:colony.completedResearch.length,districts:city.districts.length,districtMax:CITY.DISTRICTS.length,properties:owned.length+rented.length,raidsWon:st.raidsWon??0,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),projectsDone:PROJECTS.filter(p=>stageOf(colony,p.id)>=p.stages.length).length,bestRank:colony.bestRank??null,day:game.day,happiness:Number(el('moodValue').textContent)||0,humanity:projectBonuses(colony).humanity};}
+function achievementsTick(){if(!colony.seasonStart){const m=seasonMetrics();colony={...colony,seasonStart:{money:m.money,research:m.research,ordersDone:m.ordersDone}};}const got=newlyUnlocked(colony.achievements??[],achStats());if(!got.length)return;const a=got[0];colony={...colony,achievements:[...(colony.achievements??[]),a.id]};if(a.reward){game={...game,money:game.money+a.reward};moneyChange(a.reward,'目標ボーナス',`実績「${a.name}」`);}
+ toast(`🏅 実績「${a.icon}${a.name}」${a.reward?` +${a.reward}G`:''}`,`${a.desc}（${(colony.achievements??[]).length}/${ACHIEVEMENTS.length}）`);sfx('levelup');updateEconomy();saveNow();}
+function renderAchievements(){const host=el('achievementList');if(!host)return;const have=new Set(colony.achievements??[]);const sig=[...have].join();if(host.dataset.sig===sig)return;host.dataset.sig=sig;host.replaceChildren();
+ const head=document.createElement('p');head.className='market-hint';const hist=colony.seasonHistory??[];head.textContent=`解除 ${have.size}/${ACHIEVEMENTS.length}　季節の評価：${hist.length?hist.slice(-8).map(h=>`${SEASONS.find(x=>x.id===h.season)?.icon??''}${h.rank}`).join(' '):'まだありません（30日ごとに評価）'}`;host.append(head);
+ for(const a of ACHIEVEMENTS){const d=document.createElement('div');d.className='ach'+(have.has(a.id)?' got':'');d.innerHTML=`<span class="ai">${have.has(a.id)?a.icon:'❔'}</span><span><b>${a.name}</b><small>${a.desc}</small></span><em>${a.reward?`+${a.reward}G`:''}</em>`;host.append(d);}}
+PANEL_PAINTERS.achievements=[renderAchievements];
+setInterval(()=>{try{achievementsTick();}catch(e){console.error(e);}},1500);
+
+// v4.0: non-blocking banner for good news (achievements, goals) so play is not interrupted
+const toastQ=[];let toastBusy=false;
+function toast(title,sub=''){toastQ.push([title,sub]);if(!toastBusy)nextToast();}
+function nextToast(){const n=toastQ.shift();const t=el('toastBanner');if(!n||!t){toastBusy=false;return;}toastBusy=true;t.innerHTML='';const b=document.createElement('b');b.textContent=n[0];const sm=document.createElement('small');sm.textContent=n[1];t.append(b,sm);t.classList.add('show');setTimeout(()=>{t.classList.remove('show');setTimeout(nextToast,300);},2600);}
