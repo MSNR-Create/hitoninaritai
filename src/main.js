@@ -1211,7 +1211,7 @@ setInterval(()=>{try{achievementsTick();}catch(e){console.error(e);}},1500);
 // v4.0: non-blocking banner for good news (achievements, goals) so play is not interrupted
 const toastQ=[];let toastBusy=false;
 function toast(title,sub=''){toastQ.push([title,sub]);if(!toastBusy)nextToast();}
-function nextToast(){const n=toastQ.shift();const t=el('toastBanner');if(!n||!t){toastBusy=false;return;}toastBusy=true;t.innerHTML='';const b=document.createElement('b');b.textContent=n[0];const sm=document.createElement('small');sm.textContent=n[1];t.append(b,sm);t.classList.add('show');setTimeout(()=>{t.classList.remove('show');setTimeout(nextToast,300);},2600);}
+function nextToast(){const n=toastQ.shift();const t=el('toastBanner');if(!n||!t){toastBusy=false;return;}toastBusy=true;{const pill=el('goalPill');t.style.top=(pill&&!pill.hidden?pill.offsetTop+pill.offsetHeight+8:8)+'px';}t.innerHTML='';const b=document.createElement('b');b.textContent=n[0];const sm=document.createElement('small');sm.textContent=n[1];t.append(b,sm);t.classList.add('show');setTimeout(()=>{t.classList.remove('show');setTimeout(nextToast,300);},2600);}
 
 // v4.1 campaigns UI (city panel)
 function renderCampaigns(){const host=el('campaignList');if(!host)return;const yr=seasonOf(game.day).year,n=game.residents.length,ac=activeCampaign(colony,game.day);const sig=JSON.stringify([ac?.id,ac?.until,game.money>>5,n,yr,game.day]);if(host.dataset.sig===sig)return;host.dataset.sig=sig;host.replaceChildren();
