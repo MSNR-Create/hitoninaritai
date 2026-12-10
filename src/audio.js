@@ -17,16 +17,26 @@ function noise(bus,t,dur,vol=.2,hp=2000){const n=Math.floor(ac.sampleRate*dur),b
 const SONGS={
  day:{bpm:112,chords:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],mel:[72,null,76,74,72,null,69,null,67,69,72,null,74,null,72,null, 69,null,72,69,67,null,64,null,65,67,69,null,67,null,null,null, 65,null,69,67,65,null,64,62,60,null,62,64,65,null,67,null, 67,null,71,69,67,null,74,null,72,null,71,null,67,null,null,null],bass:'oct'},
  night:{bpm:84,chords:[[57,60,64],[53,57,60],[55,58,62],[52,56,59]],mel:[69,null,null,72,71,null,69,null,null,null,64,null,65,null,64,null, 65,null,null,69,67,null,65,null,64,null,null,null,62,null,null,null, 67,null,null,70,69,null,67,null,65,null,62,null,64,null,null,null, 68,null,null,71,69,null,68,null,64,null,null,null,null,null,null,null],bass:'walk'},
+ // v4.2 ending themes (wave/perc are optional per song)
+ prologue:{bpm:72,wave:'triangle',chords:[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],bass:'walk',mel:[76,null,null,null,74,null,72,null,71,null,null,null,69,null,null,null,72,null,null,null,71,null,69,null,65,null,null,null,64,null,null,null,67,null,null,null,69,null,72,null,76,null,null,null,74,null,null,null,74,null,null,null,72,null,71,null,71,null,null,null,null,null,null,null]},
+ human:{bpm:96,wave:'square',chords:[[60,64,67],[55,59,62],[57,60,64],[53,57,60]],bass:'oct',perc:true,mel:[72,null,74,null,76,null,null,79,76,null,74,null,72,null,null,null,74,null,76,null,79,null,null,81,79,null,76,null,74,null,null,null,76,null,77,null,79,null,81,null,84,null,81,null,79,null,77,null,76,null,74,null,72,null,74,null,72,null,null,null,null,null,null,null]},
+ colony:{bpm:84,wave:'triangle',chords:[[53,57,60],[48,52,55],[50,53,57],[46,50,53]],bass:'walk',mel:[69,null,null,72,69,null,65,null,67,null,null,69,67,null,64,null,65,null,null,69,65,null,62,null,64,null,null,null,60,null,null,null,69,null,null,72,74,null,72,null,70,null,69,null,67,null,null,null,65,null,67,null,69,null,67,null,65,null,null,null,null,null,null,null]},
+ coexist:{bpm:120,wave:'square',chords:[[55,59,62],[60,64,67],[52,55,59],[50,54,57]],bass:'oct',perc:true,mel:[79,null,79,81,83,null,79,null,84,null,83,null,81,null,79,null,76,null,76,79,81,null,83,null,84,null,null,null,83,null,null,null,79,null,79,81,83,null,86,null,84,null,83,null,81,null,79,null,81,null,83,null,79,null,76,null,79,null,null,null,null,null,null,null]},
+ credits:{bpm:90,wave:'triangle',chords:[[53,57,60],[55,59,62],[52,55,59],[57,60,64]],bass:'walk',mel:[72,null,null,74,76,null,null,72,74,null,null,71,72,null,null,null,69,null,null,72,71,null,null,67,69,null,null,null,null,null,null,null,72,null,null,74,76,null,79,null,77,null,76,null,74,null,72,null,74,null,null,76,72,null,null,null,72,null,null,null,null,null,null,null]},
  danger:{bpm:132,chords:[[57,60,64],[58,62,65],[57,60,64],[56,59,64]],mel:[81,null,80,null,81,null,76,null,81,null,80,null,77,null,76,null, 82,null,81,null,82,null,77,null,82,null,81,null,77,null,74,null, 81,null,80,null,81,null,76,null,84,null,83,null,81,null,80,null, 80,null,81,null,83,null,80,null,76,null,null,null,null,null,null,null],bass:'pulse'}};
-export function setMusic(m){if(m===mode)return;mode=m;step=0;}
+// v4.2: a locked song (endings) ignores the regular day/night switching until released
+let locked=null;
+export function setMusic(m){if(locked)return;if(m===mode)return;mode=m;step=0;}
+export function lockMusic(m){locked=m;if(m){mode=m;step=0;}}
+export const currentMusic=()=>mode;
 function schedule(){if(!ac||!mode||audioPrefs.muted||audioPrefs.bgm<=0){if(ac)nextTime=ac.currentTime+.05;return;}
  const song=SONGS[mode],dt=60/song.bpm/4;
  while(nextTime<ac.currentTime+.25){const t=nextTime,bar=Math.floor(step/16)%4,s=step%16,ch=song.chords[bar];
-  const m=song.mel[(step)%64];if(m)tone(bgmBus,t,m,dt*1.8,{type:mode==='night'?'triangle':'square',vol:mode==='night'?.32:.16});
+  const m=song.mel[(step)%64];if(m)tone(bgmBus,t,m,dt*1.8,{type:song.wave??(mode==='night'?'triangle':'square'),vol:(song.wave??(mode==='night'?'triangle':'square'))==='triangle'?.32:.16});
   if(song.bass==='oct'&&s%2===0)tone(bgmBus,t,ch[0]-24+(s%4?12:0),dt*.9,{type:'triangle',vol:.35});
   if(song.bass==='walk'&&s%4===0)tone(bgmBus,t,ch[(s/4)%3]-24,dt*3.6,{type:'triangle',vol:.38});
   if(song.bass==='pulse')tone(bgmBus,t,ch[0]-24,dt*.6,{type:'sawtooth',vol:.12});
-  if(mode==='day'&&(s===4||s===12))noise(bgmBus,t,.05,.12,5000);
+  if((mode==='day'||song.perc)&&(s===4||s===12))noise(bgmBus,t,.05,.12,5000);
   if(mode==='day'&&s%2===1)tone(bgmBus,t,ch[(s>>1)%3]+12,dt*.5,{type:'square',vol:.05});
   if(mode==='danger'&&s%4===0)noise(bgmBus,t,.04,.15,3000);
   if(mode==='night'&&s===8&&bar%2)tone(bgmBus,t,ch[2]+12,dt*6,{type:'sine',vol:.12});

@@ -23,7 +23,7 @@ import * as TOWN from './town.js';
 import { ENDINGS, buildScenes, drawEndingScene, epithet } from './ending.js';
 import { CAMPAIGNS, campaignCost, activeCampaign, startCampaign, applyCampaignMods } from './campaigns.js';
 import { dailyInfrastructure, upkeepOf, POWER_USE, synergyTotals, synergiesFor, previewSynergies, inShopRange, shopDistance, SHOP_RANGE, shopRangeTiles } from './infrastructure.js';
-import { unlockAudio, setMusic, sfx, setAudio, audioPrefs, EVENT_SFX } from './audio.js';
+import { unlockAudio, setMusic, sfx, setAudio, audioPrefs, EVENT_SFX, lockMusic } from './audio.js';
 import { FACILITY_DEFS, ITEMS, SELL, BUILD_CATEGORIES, TOOLS, RECIPES as CAT_RECIPES, recipesFor } from './catalog.js';
 import { dailyFacilityEffects } from './facility-effects.js';
 import { planCorridor, applyCorridor, buildingPreview } from './planning.js';
@@ -1252,7 +1252,7 @@ function openEndingChoice(kind){const e=ENDINGS[kind];const ov=endingOverlay();o
  const back=document.createElement('button');back.className='ending-back';back.textContent='もう少し考える';back.addEventListener('click',closeEnding);card.append(go,back);ov.append(card);}
 function endingOverlay(){let ov=el('endingOverlay');if(!ov){ov=document.createElement('div');ov.id='endingOverlay';document.body.append(ov);}ov.hidden=false;return ov;}
 let endingRAF=0;
-function closeEnding(){cancelAnimationFrame(endingRAF);const ov=el('endingOverlay');if(ov){ov.hidden=true;ov.innerHTML='';}}
+function closeEnding(){cancelAnimationFrame(endingRAF);lockMusic(null);setMusic((game.tick%120)>=60?'night':'day');const ov=el('endingOverlay');if(ov){ov.hidden=true;ov.innerHTML='';}}
 function playEnding(kind,replay){const e=ENDINGS[kind];const d=endingData();const scenes=buildScenes(kind,d);const ov=endingOverlay();ov.className='ending-ov';ov.innerHTML='';ov.style.setProperty('--ec',e.color);
  if(!replay){const seen=new Set(colony.endingsSeen??[]);seen.add(kind);colony={...colony,endingsSeen:[...seen],endingChosen:kind};el('endingResult').textContent=`到達：${e.name}「${e.subtitle}」（継続プレイ可能）`;saveNow();}
  const cv=document.createElement('canvas');const box=document.createElement('div');box.className='ending-text';const dots=document.createElement('div');dots.className='ending-dots';
@@ -1261,12 +1261,12 @@ function playEnding(kind,replay){const e=ENDINGS[kind];const d=endingData();cons
  const fit=()=>{const w=Math.min(innerWidth,900),h=Math.round(Math.min(innerHeight*.62,w*.62));cv.width=w;cv.height=h;cv.style.width=w+'px';cv.style.height=h+'px';};fit();addEventListener('resize',fit);
  let idx=-1,shown=0,full='',start=performance.now(),sceneStart=0,fade=1;
  const next=()=>{if(idx>=0&&shown<full.length){shown=full.length;return;}idx++;if(idx>=scenes.length){finish();return;}full=scenes[idx].text;shown=0;sceneStart=performance.now();fade=0;
-  dots.innerHTML=scenes.map((_,i)=>`<i class="${i<=idx?'on':''}"></i>`).join('');if(idx===4){ov.classList.add('turn');sfx('levelup');}else sfx('good');};
+  dots.innerHTML=scenes.map((_,i)=>`<i class="${i<=idx?'on':''}"></i>`).join('');if(idx===4){ov.classList.add('turn');sfx('levelup');lockMusic(kind);}else sfx('good');};
  const loop=now=>{const t=(now-start)/1000;fade=Math.min(1,(now-sceneStart)/700);if(idx>=0&&idx<scenes.length){drawEndingScene(c2,cv.width,cv.height,scenes[idx],t);if(fade<1){c2.fillStyle=`rgba(0,0,0,${1-fade})`;c2.fillRect(0,0,cv.width,cv.height);}
    if(shown<full.length&&now-sceneStart>400)shown=Math.min(full.length,shown+1.2);box.textContent=full.slice(0,Math.floor(shown));hint.style.opacity=shown>=full.length?1:0;}endingRAF=requestAnimationFrame(loop);};
  ov.onclick=ev=>{if(ev.target===skip)return;next();};skip.onclick=()=>{idx=scenes.length-1;shown=full.length;next();};
  const finish=()=>{cancelAnimationFrame(endingRAF);removeEventListener('resize',fit);ov.onclick=null;showRecord(kind,d,replay);};
- next();endingRAF=requestAnimationFrame(loop);}
+ unlockAudio();lockMusic('prologue');next();endingRAF=requestAnimationFrame(loop);}
 function showRecord(kind,d,replay){const e=ENDINGS[kind];const ov=endingOverlay();ov.className='ending-ov record';ov.innerHTML='';sfx('levelup');
  const title=epithet({...d,shops:d.shops});const rows=[['📅','暮らした日数',`${d.days}日（${d.year}年目）`],['🧟','住民',`${d.residents}人`],['🧪','研究',`${d.research}／${d.researchMax}`],['🏙️','街ランク',`${'★'.repeat(d.townRank.stars)} ${d.townRank.name}`],
   ['✨','コンボ',`${d.combos}／${TOWN.COMBOS.length}`],['🏅','実績',`${d.ach}／${ACHIEVEMENTS.length}`],['🏆','季節の評価',d.seasons?`${d.seasons}（最高 ${d.bestRank}）`:'—'],['💰','総売上',`${Math.round(d.earned).toLocaleString()}G`],['📦','注文の納品',`${d.ordersDone}件`],['⚙️','作った製品',`${d.crafted}個`]];
@@ -1276,7 +1276,7 @@ function showRecord(kind,d,replay){const e=ENDINGS[kind];const ov=endingOverlay(
   <div class="rc-ends">見たエンディング ${Object.keys(ENDINGS).map(k=>seen.includes(k)?ENDINGS[k].icon:'❔').join(' ')}　${seen.length}／3</div></div>`;
  const btn=document.createElement('button');btn.className='ending-go';btn.textContent='スタッフロールへ';btn.addEventListener('click',()=>showCredits(kind));ov.querySelector('.record-card').append(btn);}
 function showCredits(kind){const e=ENDINGS[kind];const ov=endingOverlay();ov.className='ending-ov credits';ov.innerHTML='';
- const names=game.residents.map(r=>r.name);const roll=document.createElement('div');roll.className='credit-roll';
+ const names=game.residents.map(r=>r.name);const roll=document.createElement('div');roll.className='credit-roll';lockMusic('credits');
  roll.innerHTML=`<h1>ゾンビだって暮らしたい！</h1><p class="cr-sub">${e.name}「${e.subtitle}」</p>
   <h3>企画・制作</h3><p>MSNR_Create</p><h3>ゲームデザイン・プログラム</h3><p>MSNR_Create<br/>with Claude</p>
   <h3>出演</h3><p>${names.map(n=>n+'（住民）').join('<br/>')||'住民のみなさん'}</p>
