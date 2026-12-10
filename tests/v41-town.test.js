@@ -15,3 +15,6 @@ test('town rank rises with development',()=>{assert.equal(TOWN.townRank({distric
 test('training adds a skill point at rising cost',()=>{const r={stats:{str:2,dex:2,int:2,soc:2,res:2},sp:0};const a=train(r,1000);assert.ok(a.ok);assert.equal(a.resident.sp,1);assert.ok(trainCost(a.resident)>trainCost(r));assert.equal(train(r,10).ok,false);});
 test('campaigns run one at a time and boost pay',()=>{const r=startCampaign({},5000,'cm',10,10,1);assert.ok(r.ok);assert.equal(startCampaign(r.colony,5000,'flyer',11,10,1).ok,false);
  assert.ok(applyCampaignMods({payMul:1},r.colony,12).payMul>1.19);assert.equal(applyCampaignMods({payMul:1},r.colony,20).payMul,1);assert.ok(campaignCost(CAMPAIGNS[3],20,2)>campaignCost(CAMPAIGNS[3],20,1));});
+test('save round-trip keeps Set fields usable (unpowered / old {} saves)',async()=>{const {hydrateWorld}=await import('../src/persistence.js');
+ const w=hydrateWorld({closed:[],paths:[],accents:[],unpowered:{},showRange:{}});assert.ok(w.unpowered instanceof Set&&w.showRange instanceof Set);
+ assert.ok(hydrateWorld({closed:[],paths:[],accents:[],unpowered:['a']}).unpowered.has('a'));});

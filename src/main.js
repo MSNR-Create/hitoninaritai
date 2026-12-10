@@ -1090,7 +1090,8 @@ function renderPropertyList(){const host=el('propertyList');if(!host)return;cons
 
 {const ol=openLotDialog;openLotDialog=function(l){ol(l);el('dlgNav').hidden=true;dlgNav=null;};}
 // ===== playtest hook (used by automated balance tests; harmless for players) =====
-window.__zc={
+const DEBUG_HOOKS=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||new URLSearchParams(location.search).has("debug");
+if(DEBUG_HOOKS)window.__zc={
  log:[],
  state(){const city=CITY.ensureCity(surfaceEconomy).city;return {ids:game.residents.map(r=>r.id),day:game.day,money:game.money,alert:game.alert,trust:surfaceEconomy.trust,humans:surfaceEconomy.humans,pop:game.residents.length,cap:colonyCapacity(),lv:game.residents.map(r=>C.ensureColonist(r).level),food:colony.inventory.food,goods:ST.goodsTotal(colony.inventory),samples:colony.inventory.samples??0,
   research:colony.completedResearch.length,active:researchState(colony).active,districts:city.districts.length,ready:city.ready,owned:[...owned],rented:[...rented],infra:colony.infra,defense:colony.defense,threat:colony.threat,starve:colony.starveDays??0,over:colony.gameOver?.title??null,
@@ -1124,6 +1125,7 @@ window.__zc={
    if(!city.lots[l.id]?.leased){const r=CITY.leaseLot(city,game.money,l.id);if(!r.ok)break;pay(r);}const r=CITY.buildOnLot(city,game.money,l.id,k);if(r.ok){pay(r);built.add(k);}}
   for(const l of CITY.LOTS){const st=city.lots[l.id];if(!TOWN.SHOPS[st?.facility])continue;const c=TOWN.levelCost(st.facility,st.level??1);if((st.level??1)<5&&game.money>c+reserve*2){const r=CITY.levelUpLot(city,game.money,l.id);if(r.ok)pay(r);}}
   surfaceEconomy={...surfaceEconomy,city};townEvents();return {rank:TOWN.townRank(city).stars,shops:TOWN.builtKinds(city).length};},
+ finishAll(){colony={...colony,completedResearch:[...new Set([...colony.completedResearch,...TECHS.map(t=>t.id)])]};return colony.completedResearch.length;},
  orders(){return colony.orderBoard?.orders??[];},
  deliver(id){const r=deliverOrder(colony.orderBoard,colony.inventory,id);if(!r.ok)return r.reason;colony={...colony,inventory:r.inventory,orderBoard:r.state};game={...game,money:game.money+r.reward};moneyChange(r.reward,'製品出荷','注文納品');return 'ok';},
  fund(id){const r=fundStage(colony,game.money,id,projCtx());if(!r.ok)return r.reason??'no';colony=r.colony;game={...game,money:r.money};moneyChange(-r.cost,'建設','プロジェクト');updateEndingPanel();return 'ok';},
