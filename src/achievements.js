@@ -30,6 +30,8 @@ export const ACHIEVEMENTS = Object.freeze([
   { id:'year',        icon:'🎂', name:'一周年',           desc:'1年（120日）暮らし抜く',           reward:500, check:s=>s.day>120 },
   { id:'happy',       icon:'😊', name:'みんな笑顔',       desc:'住民10人以上で満足度85以上（31日目以降）',   reward:400, check:s=>s.happiness>=85 && s.residents>=10 && s.day>30 },
   { id:'human',       icon:'🌅', name:'ヒトニナリタイ',   desc:'人間化計画を完成させる',           reward:0,   check:s=>s.humanity },
+  { id:'ending1',     icon:'🎬', name:'ひとつの未来',     desc:'エンディングを見る',               reward:0,   check:s=>(s.endings??0)>=1 },
+  { id:'ending3',     icon:'🌈', name:'三つの未来',       desc:'3つのエンディングをすべて見る',     reward:0,   check:s=>(s.endings??0)>=3 },
 ]);
 
 /** Returns the achievements newly satisfied by `stats` that are not yet in `unlocked`. */

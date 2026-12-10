@@ -20,6 +20,7 @@ import { GOALS, currentGoal } from './guide.js';
 import { seasonOf, seasonEnded, applySeasonMods, evaluateSeason, SEASONS } from './seasons.js';
 import { ACHIEVEMENTS, newlyUnlocked } from './achievements.js';
 import * as TOWN from './town.js';
+import { ENDINGS, buildScenes, drawEndingScene, epithet } from './ending.js';
 import { CAMPAIGNS, campaignCost, activeCampaign, startCampaign, applyCampaignMods } from './campaigns.js';
 import { dailyInfrastructure, upkeepOf, POWER_USE, synergyTotals, synergiesFor, previewSynergies, inShopRange, shopDistance, SHOP_RANGE, shopRangeTiles } from './infrastructure.js';
 import { unlockAudio, setMusic, sfx, setAudio, audioPrefs, EVENT_SFX } from './audio.js';
@@ -610,7 +611,7 @@ function queueScenes(events){for(const e of events){if(!['friendship','warning',
 function updateEndingPanel(){if(colony.completedResearch.includes('humanization')&&projectBonuses(colony).humanity)endingUnlocked=true;el('endingActions').hidden=!endingUnlocked;el('endingHint').textContent=endingUnlocked?'人間化計画が完成。住民たちの未来を選んでください。':colony.completedResearch.includes('humanization')?'人間化技術が完成！ 大型プロジェクト「人間化計画」の3段階を終えると未来を選べます。':'「人間化技術」の研究と、大型プロジェクト「人間化計画」の完成で未来を選べます。';}
 
 
-for(const b of document.querySelectorAll('[data-ending]'))b.addEventListener('click',()=>{const name={'human':'人間復帰','colony':'地下楽園','coexist':'共存'}[b.dataset.ending];queueScenes([{id:'final-'+b.dataset.ending,kind:'ending',day:game.day,message:`${name}エンド：住民たちは自分たちの未来を選んだ。引き続き自由に街を運営できます。`,reason:'人間化研究を完了し、進路を選択した'}]);el('endingResult').textContent=`到達：${name}エンド（継続プレイ可能）`;saveNow();});
+for(const b of document.querySelectorAll('[data-ending]'))b.addEventListener('click',()=>openEndingChoice(b.dataset.ending));
 el('pauseButton').addEventListener('click',()=>{paused=!paused;el('pauseButton').textContent=paused?'▶ 再開':'Ⅱ 一時停止';if(el('clockPause'))syncClockButtons();});
 function syncClockButtons(){
   el('speedButton').textContent=`${speed}× 速度`;
@@ -1201,7 +1202,7 @@ function seasonReport(completedDay){const start=colony.seasonStart??{money:400,r
  const next=seasonOf(completedDay+1);
  showNotice(`🏆 ${se.year}年目 ${se.icon}${se.name}の評価：${ev.rank}ランク`,`「${ev.title}」 ${ev.total}点${diff}\n\n${lines}\n\nごほうび +${ev.prize}G\n\n次は${next.icon}${next.name}：${next.tip}`);
  sfx('levelup');}
-function achStats(){const city=CITY.ensureCity(surfaceEconomy).city;const st=colony.stats??{};return {wagesTotal:st.wages??0,kinds:worlds.underground.buildings.filter(b=>worlds.underground.connectivity?.[b.id]).map(b=>b.kind),residents:game.residents.length,money:game.money,crafted:st.crafted??0,madeToolkit:!!st.madeToolkit,ordersDone:colony.orderBoard?.ordersDone??0,research:colony.completedResearch.length,districts:city.districts.length,districtMax:CITY.DISTRICTS.length,properties:owned.length+rented.length,raidsWon:st.raidsWon??0,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),projectsDone:PROJECTS.filter(p=>stageOf(colony,p.id)>=p.stages.length).length,bestRank:colony.bestRank??null,day:game.day,happiness:Number(el('moodValue').textContent)||0,humanity:projectBonuses(colony).humanity,trained:st.trained??0,campaigns:colony.campaignsRun??0,combos:(colony.combosFound??[]).length,townStars:colony.townStars??1};}
+function achStats(){const city=CITY.ensureCity(surfaceEconomy).city;const st=colony.stats??{};return {wagesTotal:st.wages??0,kinds:worlds.underground.buildings.filter(b=>worlds.underground.connectivity?.[b.id]).map(b=>b.kind),residents:game.residents.length,money:game.money,crafted:st.crafted??0,madeToolkit:!!st.madeToolkit,ordersDone:colony.orderBoard?.ordersDone??0,research:colony.completedResearch.length,districts:city.districts.length,districtMax:CITY.DISTRICTS.length,properties:owned.length+rented.length,raidsWon:st.raidsWon??0,projectStages:Object.values(colony.projects??{}).reduce((a,b)=>a+b,0),projectsDone:PROJECTS.filter(p=>stageOf(colony,p.id)>=p.stages.length).length,bestRank:colony.bestRank??null,day:game.day,happiness:Number(el('moodValue').textContent)||0,humanity:projectBonuses(colony).humanity,trained:st.trained??0,campaigns:colony.campaignsRun??0,combos:(colony.combosFound??[]).length,townStars:colony.townStars??1,endings:(colony.endingsSeen??[]).length};}
 function achievementsTick(){if(!colony.seasonStart){const m=seasonMetrics();colony={...colony,seasonStart:{earned:m.earned,money:m.money,research:m.research,ordersDone:m.ordersDone}};}const got=newlyUnlocked(colony.achievements??[],achStats());if(!got.length)return;const a=got[0];colony={...colony,achievements:[...(colony.achievements??[]),a.id]};if(a.reward){game={...game,money:game.money+a.reward};moneyChange(a.reward,'目標ボーナス',`実績「${a.name}」`);}
  toast(`🏅 実績「${a.icon}${a.name}」${a.reward?` +${a.reward}G`:''}`,`${a.desc}（${(colony.achievements??[]).length}/${ACHIEVEMENTS.length}）`);sfx('levelup');updateEconomy();saveNow();}
 function renderAchievements(){const host=el('achievementList');if(!host)return;const have=new Set(colony.achievements??[]);const sig=[...have].join();if(host.dataset.sig===sig)return;host.dataset.sig=sig;host.replaceChildren();
@@ -1238,3 +1239,53 @@ function renderTown(){const host=el('townBoard');if(!host)return;const city=CITY
  <div class="combo-grid">${TOWN.COMBOS.map(c=>found.has(c.id)?`<span class="got">${c.icon}${c.name}<em>+${Math.round(c.bonus*100)}%</em></span>`:`<span>❔ ${CITY.LOT_FACILITIES[c.shops[0]]?.icon}＋？</span>`).join('')}</div>
  <small class="market-hint">空き地を借りてお店を建てよう。相性の良い2店がそろうと「コンボ」で売上アップ。お店は増築でLv5まで育ちます。</small>`;}
 PANEL_PAINTERS.city=[...(PANEL_PAINTERS.city??[]),renderTown];
+
+// ===== v4.2 endings: confirm → illustrated scenes → play record → credits =====
+function endingData(){const city=CITY.ensureCity(surfaceEconomy).city;const st=achStats();
+ const names=[...game.residents].sort((a,b)=>(b.level??1)-(a.level??1)).map(r=>r.name).slice(0,3);
+ return {days:game.day,residents:game.residents.length,names,shops:TOWN.builtKinds(city).filter(k=>TOWN.SHOPS[k]).length,year:seasonOf(game.day).year,
+  research:colony.completedResearch.length,researchMax:TECHS.length,townRank:TOWN.townRank(city),combos:(colony.combosFound??[]).length,ach:(colony.achievements??[]).length,
+  bestRank:colony.bestRank??'—',seasons:(colony.seasonHistory??[]).map(h=>h.rank).join(''),earned:colony.stats?.earned??0,ordersDone:st.ordersDone,projectsDone:st.projectsDone,townStars:st.townStars,crafted:st.crafted};}
+function openEndingChoice(kind){const e=ENDINGS[kind];const ov=endingOverlay();ov.className='ending-ov choice';ov.innerHTML='';
+ const card=document.createElement('div');card.className='ending-choice';card.innerHTML=`<div class="ei">${e.icon}</div><h2>${e.name}</h2><p>${e.pick}</p><small>エンディングを見たあとも、この街でそのまま遊び続けられます。</small>`;
+ const go=document.createElement('button');go.className='ending-go';go.textContent='この未来を選ぶ';go.addEventListener('click',()=>playEnding(kind,false));
+ const back=document.createElement('button');back.className='ending-back';back.textContent='もう少し考える';back.addEventListener('click',closeEnding);card.append(go,back);ov.append(card);}
+function endingOverlay(){let ov=el('endingOverlay');if(!ov){ov=document.createElement('div');ov.id='endingOverlay';document.body.append(ov);}ov.hidden=false;return ov;}
+let endingRAF=0;
+function closeEnding(){cancelAnimationFrame(endingRAF);const ov=el('endingOverlay');if(ov){ov.hidden=true;ov.innerHTML='';}}
+function playEnding(kind,replay){const e=ENDINGS[kind];const d=endingData();const scenes=buildScenes(kind,d);const ov=endingOverlay();ov.className='ending-ov';ov.innerHTML='';ov.style.setProperty('--ec',e.color);
+ if(!replay){const seen=new Set(colony.endingsSeen??[]);seen.add(kind);colony={...colony,endingsSeen:[...seen],endingChosen:kind};el('endingResult').textContent=`到達：${e.name}「${e.subtitle}」（継続プレイ可能）`;saveNow();}
+ const cv=document.createElement('canvas');const box=document.createElement('div');box.className='ending-text';const dots=document.createElement('div');dots.className='ending-dots';
+ const skip=document.createElement('button');skip.className='ending-skip';skip.textContent='スキップ ▶▶';const hint=document.createElement('div');hint.className='ending-hint';hint.textContent='タップで次へ';
+ ov.append(cv,box,dots,skip,hint);const c2=cv.getContext('2d');
+ const fit=()=>{const w=Math.min(innerWidth,900),h=Math.round(Math.min(innerHeight*.62,w*.62));cv.width=w;cv.height=h;cv.style.width=w+'px';cv.style.height=h+'px';};fit();addEventListener('resize',fit);
+ let idx=-1,shown=0,full='',start=performance.now(),sceneStart=0,fade=1;
+ const next=()=>{if(idx>=0&&shown<full.length){shown=full.length;return;}idx++;if(idx>=scenes.length){finish();return;}full=scenes[idx].text;shown=0;sceneStart=performance.now();fade=0;
+  dots.innerHTML=scenes.map((_,i)=>`<i class="${i<=idx?'on':''}"></i>`).join('');if(idx===4){ov.classList.add('turn');sfx('levelup');}else sfx('good');};
+ const loop=now=>{const t=(now-start)/1000;fade=Math.min(1,(now-sceneStart)/700);if(idx>=0&&idx<scenes.length){drawEndingScene(c2,cv.width,cv.height,scenes[idx],t);if(fade<1){c2.fillStyle=`rgba(0,0,0,${1-fade})`;c2.fillRect(0,0,cv.width,cv.height);}
+   if(shown<full.length&&now-sceneStart>400)shown=Math.min(full.length,shown+1.2);box.textContent=full.slice(0,Math.floor(shown));hint.style.opacity=shown>=full.length?1:0;}endingRAF=requestAnimationFrame(loop);};
+ ov.onclick=ev=>{if(ev.target===skip)return;next();};skip.onclick=()=>{idx=scenes.length-1;shown=full.length;next();};
+ const finish=()=>{cancelAnimationFrame(endingRAF);removeEventListener('resize',fit);ov.onclick=null;showRecord(kind,d,replay);};
+ next();endingRAF=requestAnimationFrame(loop);}
+function showRecord(kind,d,replay){const e=ENDINGS[kind];const ov=endingOverlay();ov.className='ending-ov record';ov.innerHTML='';sfx('levelup');
+ const title=epithet({...d,shops:d.shops});const rows=[['📅','暮らした日数',`${d.days}日（${d.year}年目）`],['🧟','住民',`${d.residents}人`],['🧪','研究',`${d.research}／${d.researchMax}`],['🏙️','街ランク',`${'★'.repeat(d.townRank.stars)} ${d.townRank.name}`],
+  ['✨','コンボ',`${d.combos}／${TOWN.COMBOS.length}`],['🏅','実績',`${d.ach}／${ACHIEVEMENTS.length}`],['🏆','季節の評価',d.seasons?`${d.seasons}（最高 ${d.bestRank}）`:'—'],['💰','総売上',`${Math.round(d.earned).toLocaleString()}G`],['📦','注文の納品',`${d.ordersDone}件`],['⚙️','作った製品',`${d.crafted}個`]];
+ const seen=colony.endingsSeen??[];
+ ov.innerHTML=`<div class="record-card"><div class="rc-head"><span>${e.icon}</span><div><b>${e.name}</b><small>「${e.subtitle}」</small></div></div>
+  <div class="rc-title">称号：<b>${title}</b></div><div class="rc-grid">${rows.map(([i,k,v])=>`<div><span>${i} ${k}</span><b>${v}</b></div>`).join('')}</div>
+  <div class="rc-ends">見たエンディング ${Object.keys(ENDINGS).map(k=>seen.includes(k)?ENDINGS[k].icon:'❔').join(' ')}　${seen.length}／3</div></div>`;
+ const btn=document.createElement('button');btn.className='ending-go';btn.textContent='スタッフロールへ';btn.addEventListener('click',()=>showCredits(kind));ov.querySelector('.record-card').append(btn);}
+function showCredits(kind){const e=ENDINGS[kind];const ov=endingOverlay();ov.className='ending-ov credits';ov.innerHTML='';
+ const names=game.residents.map(r=>r.name);const roll=document.createElement('div');roll.className='credit-roll';
+ roll.innerHTML=`<h1>ゾンビだって暮らしたい！</h1><p class="cr-sub">${e.name}「${e.subtitle}」</p>
+  <h3>企画・制作</h3><p>MSNR_Create</p><h3>ゲームデザイン・プログラム</h3><p>MSNR_Create<br/>with Claude</p>
+  <h3>出演</h3><p>${names.map(n=>n+'（住民）').join('<br/>')||'住民のみなさん'}</p>
+  <h3>地上のお店</h3><p>${Object.values(TOWN.SHOPS).map(s=>s.icon+s.name).join('<br/>')}</p>
+  <h3>スペシャルサンクス</h3><p>このゲームを遊んでくれた、あなた</p><h2 class="cr-end">Thank you for playing!</h2>`;
+ const back=document.createElement('button');back.className='ending-go cr-btn';back.textContent='街に戻る（このまま続ける）';back.addEventListener('click',()=>{closeEnding();achievementsTick();});
+ ov.append(roll,back);ov.onclick=ev=>{if(ev.target!==back)roll.classList.add('fast');};}
+// replay buttons for seen endings (achievements panel)
+function renderEndingReplay(){const host=el('achievementList');if(!host)return;let r=el('endingReplay');const seen=colony.endingsSeen??[];if(!seen.length){r?.remove();return;}
+ if(!r){r=document.createElement('div');r.id='endingReplay';r.className='ending-replay';host.before(r);}const sig=seen.join();if(r.dataset.sig===sig)return;r.dataset.sig=sig;r.innerHTML='<b>🎬 エンディングを見返す</b>';
+ for(const k of seen){const b=document.createElement('button');b.textContent=ENDINGS[k].icon+' '+ENDINGS[k].name;b.addEventListener('click',()=>playEnding(k,true));r.append(b);}}
+PANEL_PAINTERS.achievements=[...(PANEL_PAINTERS.achievements??[]),renderEndingReplay];
