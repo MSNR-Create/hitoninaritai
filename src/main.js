@@ -200,7 +200,7 @@ function buildAt(tile){
   const dimensions=sizeOf(tool);
   const next=chooseFootprint(buildChoice,tool,tile,dimensions);buildChoice=next.candidate;
   const v=buildingPreview(world,tool,buildChoice.x,buildChoice.y,game.money,buildRotated);
-  if(!next.commit){status(`${FACILITY_NAMES[tool]} ${v.w}×${v.h}・${BUILD_COSTS[tool]}G：${v.ok?'設置可能':'設置不可・'+v.reason}。範囲内をもう一度タップで建設／長押しで移動。`);updatePlacement();if(placement?.info)status(el('buildMessage').textContent+' 【'+placement.info+'】');return;}
+  if(!next.commit){status(`${FACILITY_NAMES[tool]} ${v.w}×${v.h}・${BUILD_COSTS[tool]}G：${v.ok?'設置可能'+(v.covers?`（下の通路${v.covers}マスは施設になります）`:''):'設置不可・'+v.reason}。範囲内をもう一度タップで建設／長押しで移動。`);updatePlacement();if(placement?.info)status(el('buildMessage').textContent+' 【'+placement.info+'】');return;}
   if(!v.ok){status('配置不可：'+v.reason);updatePlacement();return;}
   const result=applyConstruction(world,{type:'build',kind:tool,x:buildChoice.x,y:buildChoice.y,rotated:buildRotated},game.money);
   if(!result.ok){status(result.reason);return;}
@@ -605,7 +605,7 @@ function showNextEvent(){if(activeEvent||!eventQueue.length)return;activeEvent=e
 function paintActiveEvent(t){if(!activeEvent)return;activeEvent.t0??=t;paintEvent(eventCtx,activeEvent.kind,t-activeEvent.t0,eventCanvas.width,eventCanvas.height);eventFrame=requestAnimationFrame(paintActiveEvent);}
 function closeEvent(){if(eventFrame!==null)cancelAnimationFrame(eventFrame);eventFrame=null;activeEvent=null;el('eventDialog').close();showNextEvent();}
 el('eventNext').addEventListener('click',closeEvent);
-el('eventDemoButton').addEventListener('click',()=>queueScenes(['friendship','warning','police','incident','conversion','loss','research','flea_claim','flea_good','flea_jackpot','flea_buzz','flea_fake','levelup','district','wifi_caught'].map((kind,i)=>({id:'demo-'+i,kind,day:game.day,message:sceneDefinition(kind).desc,reason:'演出確認用デモ（実際のゲーム状態は変化しません）'}))));
+// v4.3: the event-scene test button was a dev tool and has been removed from settings
 el('eventDialog').addEventListener('cancel',e=>{e.preventDefault();closeEvent();});
 function queueScenes(events){for(const e of events){if(!['friendship','warning','police','conversion','loss','incident','research','ending','flea_claim','flea_good','flea_jackpot','flea_buzz','flea_crash','flea_fake','flea_mismatch','levelup','district','wifi_caught'].includes(e.kind))continue;eventQueue.push(e);}if(eventQueue.length>20)eventQueue=eventQueue.slice(-20);showNextEvent();}
 function updateEndingPanel(){if(colony.completedResearch.includes('humanization')&&projectBonuses(colony).humanity)endingUnlocked=true;el('endingActions').hidden=!endingUnlocked;el('endingHint').textContent=endingUnlocked?'人間化計画が完成。住民たちの未来を選んでください。':colony.completedResearch.includes('humanization')?'人間化技術が完成！ 大型プロジェクト「人間化計画」の3段階を終えると未来を選べます。':'「人間化技術」の研究と、大型プロジェクト「人間化計画」の完成で未来を選べます。';}

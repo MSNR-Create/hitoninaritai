@@ -27,8 +27,8 @@ test('zombie visual includes distinct rest, research and walking states',()=>{
  const evening={...game,tick:52};assert.ok(visibleResidents(evening,'underground',world).some(r=>r.activity==='walk'));
 });
 test('PWA service worker includes all modules and uses current version',()=>{
- const sw=read('sw.js'),html=read('index.html');assert.match(sw,/zombie-colony-v421-0/);
- assert.match(html,/styles\.css\?v=421/);assert.match(html,/main\.js\?v=421/);
+ const sw=read('sw.js'),html=read('index.html');assert.match(sw,/zombie-colony-v430-0/);
+ assert.match(html,/styles\.css\?v=430/);assert.match(html,/main\.js\?v=430/);
  assert.match(read('src/main.js'),/propertyLocation/);assert.match(read('src/main.js'),/フリマ返品/);
 });
 test('service worker precache list has no duplicates (cache.addAll rejects them)',()=>{
