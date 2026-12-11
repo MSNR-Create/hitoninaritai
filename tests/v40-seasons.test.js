@@ -11,11 +11,13 @@ test('season mods stack on research mods',()=>{
  assert.ok(applySeasonMods({decayRelief:.6},40).decayRelief<.01);
  assert.equal(applySeasonMods({},70).farmMul,1.5);assert.equal(applySeasonMods({},100).upkeepMul,1.3);
 });
-test('season evaluation ranks and rewards',()=>{
+test('season evaluation ranks and rewards (S needs the legend conditions)',()=>{
  const poor=evaluateSeason({residents:5,happiness:40,profit:100,researchGained:0,researchTotal:1,districts:0,projectStages:0,ordersGained:0});
- const great=evaluateSeason({residents:20,happiness:95,profit:9000,researchGained:8,researchTotal:40,districts:6,projectStages:3,ordersGained:6});
- assert.ok('DE'.includes(poor.rank));assert.equal(great.rank,'S');assert.ok(great.prize>poor.prize);
- assert.ok(evaluateSeason({residents:20,happiness:95,profit:9000,researchGained:8,researchTotal:40,districts:6,projectStages:3,ordersGained:6},3).total<great.total,'bar rises in later years');
+ const strong={residents:20,happiness:95,profit:20000,researchGained:8,researchTotal:40,districts:6,projectStages:3,ordersGained:6};
+ const y1=evaluateSeason(strong,1),y2=evaluateSeason(strong,2);
+ assert.ok('DE'.includes(poor.rank));assert.equal(y1.rank,'A');assert.ok(y1.sMissing.includes('2年目から'));
+ assert.equal(y2.rank,'S');assert.ok(y2.prize>poor.prize);
+ assert.ok(evaluateSeason(strong,3).total<y2.total,'bar rises in later years');
 });
 test('achievements unlock once with unique ids',()=>{
  assert.equal(new Set(ACHIEVEMENTS.map(a=>a.id)).size,ACHIEVEMENTS.length);
