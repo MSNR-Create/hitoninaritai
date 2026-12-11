@@ -2,7 +2,9 @@ import { FACILITY_DEFS } from './catalog.js';
 import { visibleResidents } from './agent.js';
 import {streetTileKind,vehiclesAt,pedestriansAt} from './surface-city.js';
 import { prop } from './sprites.js';
-import { drawLotFacility, P, box, quad } from './lot-art.js';
+import { drawLotFacility, drawShop, P, box, quad } from './lot-art.js';
+import { SHOPS } from './town.js';
+const SHOP_ICONS=Object.fromEntries(Object.entries(SHOPS).map(([k,v])=>[k,v.icon]));
 import { drawProp, hasRoomArt, ROOM_ART, setArtTime } from './room-art.js';
 import { homeLayout } from './home-layout.js';
 import { homeCapacity } from './agent.js';
@@ -256,8 +258,8 @@ export function drawScene(ctx, world, view, selected, elapsedSeconds, renderSize
   const occupied=new Set();for(const b of [...world.buildings,...(world.cityBuildings??[])])for(let x=b.x;x<b.x+b.w;x++)for(let y=b.y;y<b.y+b.h;y++)occupied.add(x+','+y);
   if(world.id==='surface')for(const l of world.lotDefs??[]){for(let x=l.x;x<l.x+l.w;x++)for(let y=l.y;y<l.y+l.h;y++)occupied.add(x+','+y);
     const st=world.lotState?.[l.id]??{},cx=l.x+(l.w-1)/2,cy=l.y+(l.h-1)/2,pt=projectedTile(cx,cy,rot),open=world.lotOpen?.(l.x,l.y);
-    const spr=st.facility==='leech'?'antenna':st.facility==='router'?'router':st.facility==='fiber'?'hut':st.facility==='vending'?'vending':st.facility==='lockers'?'lockers':st.facility==='garden'?'garden':'sign';
-    list.push({depth:depthOf(cx,cy),sub:1.6,draw:ctx=>{if(spr!=='sign'){drawLotFacility(ctx,st.facility,pt.x,pt.y,elapsedSeconds);return;}blit(ctx,prop(spr),pt.x,pt.y+6);
+    const shopKind=SHOP_ICONS[st.facility];const spr=shopKind?'shop':st.facility==='leech'?'antenna':st.facility==='router'?'router':st.facility==='fiber'?'hut':st.facility==='vending'?'vending':st.facility==='lockers'?'lockers':st.facility==='garden'?'garden':'sign';
+    list.push({depth:depthOf(cx,cy),sub:1.6,draw:ctx=>{if(spr==='shop'){drawShop(ctx,st.facility,pt.x,pt.y,elapsedSeconds,st.level??1,shopKind);return;}if(spr!=='sign'){drawLotFacility(ctx,st.facility,pt.x,pt.y,elapsedSeconds);return;}blit(ctx,prop(spr),pt.x,pt.y+6);
       if(spr==='sign'){ctx.fillStyle='#4a3424';ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(open?(st.leased?'契約中':'空き地'):'🔒',pt.x,pt.y-6);}
       if(st.facility==='leech'||st.facility==='router'||st.facility==='fiber'){const t=elapsedSeconds;for(let i=0;i<2;i++){const p=(t*.8+i/2)%1;ctx.strokeStyle=`rgba(120,200,255,${1-p})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(pt.x,pt.y-(spr==='hut'?24:20),5+p*14,-2.5,-.6);ctx.stroke();}}}});}
   for(let x=0;x<MAP_SIZE;x++)for(let y=0;y<MAP_SIZE;y++){const k=x+','+y;if(occupied.has(k))continue;const h=tileHash(x*3+1,y*5+2);let name=null;
@@ -301,6 +303,11 @@ export function drawScene(ctx, world, view, selected, elapsedSeconds, renderSize
   list.sort((p,q)=>p.depth-q.depth||p.sub-q.sub);
   for(const item of list)item.draw(ctx);
   for(const o of overlays)o(ctx);
+  // v4.0 floating feedback ("+120G", "⚙️+4"): rises and fades over ~2.4s
+  if(world.floats?.length){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px system-ui';ctx.lineJoin='round';
+    for(const f of world.floats){const age=elapsedSeconds-f.born;if(age<0||age>2.4)continue;const pt=projectedTile(f.x,f.y,view.rotation??0);const y=pt.y-38-age*20;
+      ctx.globalAlpha=age<.2?age/.2:age>1.7?Math.max(0,1-(age-1.7)/.7):1;ctx.lineWidth=4;ctx.strokeStyle='rgba(20,14,8,.85)';ctx.strokeText(f.text,pt.x,y);ctx.fillStyle=f.color;ctx.fillText(f.text,pt.x,y);}
+    ctx.restore();}
   const shown=[];for(const bb of bubbles){if(shown.some(o=>Math.abs(o.x-bb.x)<70&&Math.abs(o.y-bb.y)<18))continue;shown.push(bb);speechBubble(ctx,bb.x,bb.y,bb.text);}
   if(placement && world.id==='underground'){
     const tiles=placement.tiles??[];
@@ -311,6 +318,14 @@ export function drawScene(ctx, world, view, selected, elapsedSeconds, renderSize
     }
   }
   }finally{ctx.restore();}
+  // v4.0 seasonal weather (surface only, screen space, deterministic per particle)
+  if(world.id==='surface'&&world.season){const sea=world.season,t=elapsedSeconds;ctx.save();
+    if(sea==='summer'){const g=ctx.createRadialGradient(width*.85,0,10,width*.85,0,width*.9);g.addColorStop(0,'rgba(255,236,150,.28)');g.addColorStop(1,'rgba(255,236,150,0)');ctx.fillStyle=g;ctx.fillRect(0,0,width,height);}
+    else{const n=sea==='winter'?70:34;for(let i=0;i<n;i++){const sp=sea==='winter'?18+(i%5)*6:26+(i%7)*5;const x=((i*97.3+t*(sea==='winter'?8:22)+Math.sin(t*.9+i)*18)%(width+40)+width+40)%(width+40)-20;const y=((i*61.7+t*sp)%(height+40))-20;
+      if(sea==='winter'){ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(x,y,1.2+(i%3)*.7,0,Math.PI*2);ctx.fill();}
+      else{ctx.fillStyle=sea==='spring'?(i%2?'rgba(255,190,214,.9)':'rgba(255,224,236,.9)'):(i%3?'rgba(214,112,38,.9)':'rgba(236,170,52,.9)');ctx.save();ctx.translate(x,y);ctx.rotate(t*1.3+i);ctx.beginPath();ctx.ellipse(0,0,3.6,1.9,0,0,Math.PI*2);ctx.fill();ctx.restore();}}
+      if(sea==='winter'){ctx.fillStyle='rgba(220,236,255,.10)';ctx.fillRect(0,0,width,height);}}
+    ctx.restore();}
   // Informational drawing label; not counted as simulation.
   ctx.fillStyle='rgba(10,28,38,.78)';ctx.fillRect(12,12,144,26);
   ctx.fillStyle='#d7e9e8';ctx.font='600 11px system-ui';ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillText(`${MAP_SIZE} × ${MAP_SIZE} · ${((view.rotation??0)%4)*90}°`,24,25);

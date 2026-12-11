@@ -5,7 +5,7 @@ import { validateLedger } from './finance.js';
 export const SAVE_VERSION=1;
 const MAX_BYTES=2_000_000;
 export function serializeSession(session){
- const raw={schemaVersion:SAVE_VERSION,savedAt:Date.now(),...session,world:{...session.world,closed:[...session.world.closed],paths:[...session.world.paths],accents:[...session.world.accents]}};
+ const raw={schemaVersion:SAVE_VERSION,savedAt:Date.now(),...session,world:{...session.world,closed:[...session.world.closed],paths:[...session.world.paths],accents:[...session.world.accents],unpowered:[...(session.world.unpowered??[])],showRange:undefined,floats:undefined}};
  return JSON.stringify(raw);
 }
 function isRecord(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
@@ -26,7 +26,10 @@ export function validateSession(input){
  if(input.ledger!==undefined)validateLedger(input.ledger);
  return input;
 }
-export function hydrateWorld(data){return {...data,closed:new Set(data.closed),paths:new Set(data.paths),accents:new Set(data.accents)};}
+// v4.1.2: every Set-valued world field must round-trip. Older saves stored unpowered/showRange as {} (JSON of a Set),
+// which crashed the renderer on load until the next day recomputed them.
+const toSet=v=>v instanceof Set?v:Array.isArray(v)?new Set(v):new Set();
+export function hydrateWorld(data){return {...data,closed:new Set(data.closed),paths:new Set(data.paths),accents:new Set(data.accents),unpowered:toSet(data.unpowered),...(data.showRange!==undefined?{showRange:toSet(data.showRange)}:{})};}
 function database(){return new Promise((resolve,reject)=>{if(!('indexedDB' in globalThis)){reject(Error('IndexedDB非対応'));return;}const req=indexedDB.open('zombie-colony-save',1);req.onupgradeneeded=()=>req.result.createObjectStore('snapshots');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function transaction(mode,fn){const db=await database();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots',mode),store=tx.objectStore('snapshots');let result;try{result=fn(store)}catch(err){reject(err);return;}tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
 export async function saveSnapshot(json){validateSession(json);await transaction('readwrite',store=>{const get=store.get('current');get.onsuccess=()=>{if(get.result)store.put(get.result,'previous');store.put(json,'current');};});}
