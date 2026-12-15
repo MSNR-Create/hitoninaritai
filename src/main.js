@@ -585,7 +585,8 @@ el('researchStart').addEventListener('click',()=>{
 // Save/load and scene presentation are intentionally outside the headless simulation.
 function snapshot(){return serializeSession({game,colony,social,world:worlds.underground,resale,rented,owned,surfaceEconomy,endingUnlocked,ledger,marketDesk});}
 function saveStatus(message){el('saveStatus').textContent=message;}
-async function saveNow(){if(savePending||resetting)return;savePending=true;try{await saveSnapshot(snapshot());saveStatus(`保存済み：第${game.day}日`);}catch(e){saveStatus(`保存できません：${e.message}`);}finally{savePending=false;}}
+let saveFailWarned=false;
+async function saveNow(){if(savePending||resetting)return;savePending=true;try{await saveSnapshot(snapshot());saveStatus(`保存済み：第${game.day}日`);}catch(e){saveStatus(`保存できません：${e.message}`);if(!saveFailWarned){saveFailWarned=true;showNotice('⚠️ セーブに失敗しました',`理由：${e.message}\n\n今の進行が保存されていません。タブを閉じる前に、設定の「JSON書き出し」でバックアップを残してください。`);}}finally{savePending=false;}}
 function restoreData(data){const d=validateSession(data);game=d.game;ensureAllColonists();colony=d.colony;social=d.social;worlds.underground=hydrateWorld(d.world);migrateInitialLayout(worlds.underground);
  if(!worlds.underground.zones.some(z=>z.id==='eastward')){const fresh=makeWorlds().underground;for(const z of fresh.zones.filter(z=>['eastward','deepward'].includes(z.id))){worlds.underground.zones.push(z);for(let x=z.x;x<z.x+z.w;x++)for(let y=z.y;y<z.y+z.h;y++)worlds.underground.closed.add(`${x},${y}`);}}{const U=worlds.underground;{// v3.7: 36×36 — widen outer zones from older saves and seal the new rock
   for(const oz of OUTER_ZONES){const z=U.zones.find(q=>q.id===oz.id);if(z&&!z.open){z.w=oz.w;z.h=oz.h;}}

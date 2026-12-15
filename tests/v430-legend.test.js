@@ -32,3 +32,10 @@ test('v4.3 ranks A to E keep their point bands', ()=>{
   assert.equal(r.rank,expected);
   assert.deepEqual(r.sMissing,[]);
 });
+
+test('v4.3.3: saves with more than 10 residents round-trip (old cap rejected them)',async()=>{
+ const {validateSession,serializeSession}=await import('../src/persistence.js');const {makeWorlds}=await import('../src/world.js');
+ const r=i=>({id:i,name:'z'+i,fatigue:10,impulse:10});
+ const s={game:{day:120,tick:0,residents:Array.from({length:40},(_,i)=>r(i)),money:100,alert:10},colony:{inventory:{}},social:{history:[],neighbors:[],links:{}},world:makeWorlds().underground,resale:{inventory:[]},rented:[],owned:[]};
+ assert.equal(validateSession(serializeSession(s)).game.residents.length,40);
+});
