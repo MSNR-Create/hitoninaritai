@@ -1,10 +1,12 @@
-import { FACILITY_KINDS } from './catalog.js';
-import { MAP_SIZE } from './geometry.js';
-import { validateLedger } from './finance.js';
+import { FACILITY_KINDS } from './catalog.js?v=438';
+import { MAP_SIZE } from './geometry.js?v=438';
+import { validateLedger } from './finance.js?v=438';
 // Versioned single-snapshot persistence with previous-good rollback.
 // v4.3.3: sanity limits must sit above anything real play can reach. The old 10-resident cap rejected every
 // save (and every import) once the colony grew past 10, so progress silently stopped being saved.
 export const SAVE_VERSION=1;
+// v4.3.8: build stamp, checked by main.js to catch a partial upload (old src/ files behind a new index.html)
+export const BUILD='438';
 const MAX_BYTES=2_000_000;
 export function serializeSession(session){
  const raw={schemaVersion:SAVE_VERSION,savedAt:Date.now(),...session,world:{...session.world,closed:[...session.world.closed],paths:[...session.world.paths],accents:[...session.world.accents],unpowered:[...(session.world.unpowered??[])],showRange:undefined,floats:undefined}};

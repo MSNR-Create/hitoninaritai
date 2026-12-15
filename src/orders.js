@@ -1,5 +1,5 @@
 // v3.9 orders board: humans (and less legal buyers) order crafted goods at premium prices.
-import { SELL } from './catalog.js';
+import { SELL } from './catalog.js?v=438';
 const BUYERS=['駅前の雑貨店','人間の工務店','夜の闇ルート業者','商店街の修理屋','オフィスの総務課','ネットの小売業者','学校の用務員さん','ホテルの備品係'];
 const r=(n)=>{const x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x);};
 export const ORDER_GOODS=Object.freeze(['circuits','batteries','toolkit','makeup','media','sweets','cleaner','fuel','parts','paper','vegetables','mushrooms']);

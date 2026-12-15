@@ -1,5 +1,5 @@
-import { MAP_SIZE, inBounds } from './geometry.js';
-import { createCityInfrastructure } from './surface-city.js';
+import { MAP_SIZE, inBounds } from './geometry.js?v=438';
+import { createCityInfrastructure } from './surface-city.js?v=438';
 
 const coords = (x, y) => `${x},${y}`;
 function fillRectangle(set, x0, y0, x1, y1) {

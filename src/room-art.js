@@ -1,6 +1,6 @@
 // v3.4 detailed per-facility interior props, drawn procedurally in pixel style.
 // Each prop draws on one floor tile centred at (cx,cy); u,v ∈ [-16,16] span that tile, z is height in px.
-import { P, poly, box, quad, shadow } from './lot-art.js';
+import { P, poly, box, quad, shadow } from './lot-art.js?v=438';
 let T=0;export function setArtTime(t){T=t;}
 const px=(ctx,x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);};
 const C={wood:['#c99a62','#9a7148','#7a5434','#3a2a1c'],dark:['#5a6070','#3e4452','#2c313c','#15181e'],steel:['#c8ced8','#9aa4b2','#7a8494','#3a4250'],white:['#eef0ea','#cfd4cc','#b0b6ae','#5a605a'],
