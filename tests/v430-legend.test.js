@@ -39,3 +39,10 @@ test('v4.3.3: saves with more than 10 residents round-trip (old cap rejected the
  const s={game:{day:120,tick:0,residents:Array.from({length:40},(_,i)=>r(i)),money:100,alert:10},colony:{inventory:{}},social:{history:[],neighbors:[],links:{}},world:makeWorlds().underground,resale:{inventory:[]},rented:[],owned:[]};
  assert.equal(validateSession(serializeSession(s)).game.residents.length,40);
 });
+
+test('v4.3.7: small drifts are repaired, real breakage names the field',async()=>{
+ const {validateSession,serializeSession}=await import('../src/persistence.js');const {makeWorlds}=await import('../src/world.js');
+ const mk=g=>({game:{day:12,tick:5,residents:[{id:1,name:'a',fatigue:101.5,impulse:-2}],money:100,alert:10,...g},colony:{inventory:{}},social:{history:[],neighbors:[],links:{}},world:makeWorlds().underground,resale:{inventory:[]},rented:[],owned:[]});
+ const ok=validateSession(serializeSession(mk({alert:-3,tick:5.4})));assert.equal(ok.game.alert,0);assert.equal(ok.game.tick,5);assert.equal(ok.game.residents[0].fatigue,100);
+ assert.throws(()=>validateSession(serializeSession(mk({money:null}))),/所持金/);
+});

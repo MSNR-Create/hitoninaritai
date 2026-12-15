@@ -15,7 +15,18 @@ export function validateSession(input){
  if(typeof input==='string'){if(new TextEncoder().encode(input).length>MAX_BYTES)throw Error('保存データが大きすぎます');input=JSON.parse(input)}
  if(!isRecord(input)||input.schemaVersion!==SAVE_VERSION)throw Error('対応していないセーブ形式です');
  const {game,colony,social,world,resale,rented,owned=[]}=input;
- if(!isRecord(game)||!Number.isInteger(game.day)||game.day<1||game.day>1e7||!Number.isInteger(game.tick)||game.tick<0||!Array.isArray(game.residents)||game.residents.length>999||!Number.isFinite(game.money)||game.money<-1e9||!Number.isFinite(game.alert)||game.alert<0||game.alert>100)throw Error('ゲーム状態が不正です');
+ // v4.3.7: repair small drifts (rounding, an out-of-range gauge) instead of refusing the whole save, and say which field is wrong
+ if(!isRecord(game))throw Error('ゲーム状態が不正です（データがありません）');
+ const num=v=>typeof v==='string'&&v.trim()!==''?Number(v):v;
+ game.day=Math.round(num(game.day));game.tick=Math.round(num(game.tick));game.money=num(game.money);game.alert=num(game.alert);
+ if(Number.isFinite(game.alert))game.alert=Math.max(0,Math.min(100,game.alert));
+ if(Number.isFinite(game.tick)&&game.tick<0)game.tick=0;
+ if(Array.isArray(game.residents))for(const r of game.residents)if(isRecord(r)){for(const k of ['fatigue','impulse']){const v=num(r[k]);r[k]=Number.isFinite(v)?Math.max(0,Math.min(100,v)):0;}}
+ if(!Number.isInteger(game.day)||game.day<1||game.day>1e7)throw Error(`ゲーム状態が不正です（日数：${game.day}）`);
+ if(!Number.isInteger(game.tick))throw Error(`ゲーム状態が不正です（時刻：${game.tick}）`);
+ if(!Array.isArray(game.residents)||game.residents.length>999)throw Error(`ゲーム状態が不正です（住民：${Array.isArray(game.residents)?game.residents.length+'人':'なし'}）`);
+ if(!Number.isFinite(game.money)||game.money<-1e9)throw Error(`ゲーム状態が不正です（所持金：${game.money}）`);
+ if(!Number.isFinite(game.alert))throw Error(`ゲーム状態が不正です（警戒度：${game.alert}）`);
  if(!isRecord(colony)||!isRecord(colony.inventory)||!Object.values(colony.inventory).every(v=>Number.isSafeInteger(v)&&v>=0)||!isRecord(social)||!Array.isArray(social.history)||social.history.length>100||!Array.isArray(social.neighbors)||!isRecord(social.links))throw Error('住民・倉庫情報が不正です');
  if(!isRecord(world)||!Array.isArray(world.closed)||!Array.isArray(world.paths)||!Array.isArray(world.accents)||!Array.isArray(world.buildings)||world.buildings.length>MAP_SIZE*MAP_SIZE||!Array.isArray(world.zones))throw Error('マップ情報が不正です');
  const tileValid=a=>a.length<=MAP_SIZE*MAP_SIZE&&a.every(s=>typeof s==='string'&&/^\d{1,2},\d{1,2}$/.test(s)&&s.split(',').every(t=>+t<MAP_SIZE));
