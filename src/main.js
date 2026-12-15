@@ -769,6 +769,8 @@ function showUpdateBanner(){const b=document.createElement('button');b.id='updat
 // v4.3.5: show the running version where it is visible on phones too (the footer is hidden on narrow screens)
 {const label=(document.querySelector('footer')?.textContent.match(/v\d+(?:\.\d+)+/)??[''])[0]||(RUNNING_BUILD?`build ${RUNNING_BUILD}`:'');
  for(const e of document.querySelectorAll('.version-info'))e.textContent=`🏷️ バージョン ${label}`;}
+// v4.3.6: ask the browser to keep the save even under storage pressure (granted silently for installed/engaged apps)
+try{navigator.storage?.persist?.().catch(()=>{});}catch{}
 setTimeout(checkForUpdate,15000);setInterval(checkForUpdate,10*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForUpdate();});
 raf=requestAnimationFrame(render);
 
