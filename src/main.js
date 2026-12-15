@@ -759,6 +759,14 @@ document.addEventListener('visibilitychange',()=>{
 });
 applyCityLayer();layerButton();updateResalePanel();updateRentalPanel();updateColonyPanel();updateEndingPanel();loadSnapshot().then(data=>{if(data){restoreData(data);saveStatus('前回の続きから再開しました');}else saveStatus('新しいゲームです。自動保存は毎朝行います。');}).catch(err=>saveStatus('保存領域を使用できません：'+err.message));
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+// v4.3.4: tell an open tab when a newer build is on the server. Never reload on its own (that could drop
+// unsaved progress): the banner saves first, then reloads.
+const RUNNING_BUILD=new URL(import.meta.url).searchParams.get('v');
+let updateOffered=false;
+async function checkForUpdate(){if(updateOffered||!RUNNING_BUILD||!navigator.onLine)return;try{const html=await (await fetch('./index.html',{cache:'no-store'})).text();const m=html.match(/src\/main\.js\?v=([\w.-]+)/);if(m&&m[1]!==RUNNING_BUILD){updateOffered=true;showUpdateBanner();}}catch{}}
+function showUpdateBanner(){const b=document.createElement('button');b.id='updateBanner';b.type='button';b.className='update-banner';b.innerHTML='<b>🆕 新しいバージョンがあります</b><small>タップで保存してから更新します</small>';
+ b.addEventListener('click',async()=>{b.disabled=true;b.querySelector('small').textContent='保存中…';try{await Promise.race([saveNow(),new Promise(r=>setTimeout(r,3000))]);}catch{}location.reload();});document.body.append(b);}
+setTimeout(checkForUpdate,15000);setInterval(checkForUpdate,10*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForUpdate();});
 raf=requestAnimationFrame(render);
 
 // Map-centric sheets: the panel stays within the viewport instead of pushing the map down.

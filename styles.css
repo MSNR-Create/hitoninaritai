@@ -369,3 +369,7 @@ button:not(:disabled),[role="button"]{ -webkit-tap-highlight-color:transparent; 
 .credit-roll h1{color:#ffe08a;font-size:26px}.credit-roll h3{margin:34px 0 6px;color:#9ab;font-size:13px;letter-spacing:.2em}.credit-roll p{line-height:1.9;margin:0}.cr-sub{color:#cbd}.cr-end{margin-top:60px;color:#ffe08a}
 .cr-btn{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 16px);width:min(440px,90vw)}
 .ending-replay{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;padding:8px;border-radius:10px;background:#1c2430;border:1px solid #4a5a6a}.ending-replay b{width:100%;font-size:12px}.ending-replay button{flex:1;padding:8px;border-radius:9px;border:1px solid #f0d080;background:#2a2410;color:#ffe9b0}
+/* v4.3.4 update banner */
+.update-banner{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 78px);transform:translateX(-50%);z-index:90;padding:10px 16px;border-radius:14px;border:2px solid #8fe0b0;background:linear-gradient(#1f4a38,#163628);color:#eafff2;box-shadow:0 8px 24px rgba(0,0,0,.5);text-align:center;animation:updPop .4s cubic-bezier(.2,1.4,.4,1)}
+@keyframes updPop{from{transform:translateX(-50%) scale(.85);opacity:0}to{transform:translateX(-50%);opacity:1}}
+.update-banner b{display:block;font-size:13px;white-space:nowrap}.update-banner small{display:block;font-size:11px;color:#bfe8cc}
