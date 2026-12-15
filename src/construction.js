@@ -39,7 +39,6 @@ export function canUnlock(world,zoneId,money){
 function footprint(world,x,y,w,h){
   for(let a=x;a<x+w;a++)for(let b=y;b<y+h;b++){
     if(!isOpen(world,a,b))return 'マップ外または閉鎖区画です';
-    if(world.paths.has(k(a,b)))return '通路の上には建てられません';
     if(hasBuilding(world,a,b))return '既存の施設と重なっています';
   }
   return null;
@@ -50,12 +49,27 @@ export function canBuild(world,kind,x,y,money,rotated=false){
   const [w0,h0]=kind==='path'?[1,1]:FACILITY_SIZES[kind];const [w,h]=rotated?[h0,w0]:[w0,h0];
   const issue=footprint(world,x,y,w,h);if(issue)return {ok:false,reason:issue};
   if(kind==='path'){
+    if(world.paths.has(k(x,y)))return {ok:false,reason:'すでに通路です'};
     const beside=neighbors(x,y).some(([a,b])=>world.paths.has(k(a,b)));
     const exitAdjacent=world.buildings.filter(b=>b.kind==='exit').some(ex=>neighbors(x,y).some(([a,bb])=>a>=ex.x&&a<ex.x+ex.w&&bb>=ex.y&&bb<ex.y+ex.h));
     if(!beside&&!exitAdjacent)return {ok:false,reason:'既存の通路または出口に隣接させてください'};
   }else{
-    let adjacent=false;for(let a=x;a<x+w;a++)for(let b=y;b<y+h;b++)if(neighbors(a,b).some(([nx,ny])=>world.paths.has(k(nx,ny))))adjacent=true;
+    // v4.3: facilities may be placed over corridor tiles; those tiles become part of the building.
+    const under=[];for(let a=x;a<x+w;a++)for(let b=y;b<y+h;b++)if(world.paths.has(k(a,b)))under.push(k(a,b));
+    const inside=(a,b)=>a>=x&&a<x+w&&b>=y&&b<y+h;
+    let adjacent=false;for(let a=x;a<x+w;a++)for(let b=y;b<y+h;b++)if(neighbors(a,b).some(([nx,ny])=>!inside(nx,ny)&&world.paths.has(k(nx,ny))))adjacent=true;
     if(!adjacent)return {ok:false,reason:'施設を通路に隣接させてください'};
+    if(under.length){
+      // refuse if covering these corridors would cut other facilities (or this one) off from the exit
+      const before=world.connectivity??connectedFacilities(world);
+      const paths=new Set(world.paths);for(const t of under)paths.delete(t);
+      const probe={...world,paths,buildings:[...world.buildings,{id:'__probe',kind,x,y,w,h}]};
+      const after=connectedFacilities(probe);
+      const cut=world.buildings.filter(b=>before[b.id]&&!after[b.id]);
+      if(cut.length)return {ok:false,reason:`ここに建てると「${cut.slice(0,2).map(b=>b.name).join('」「')}」${cut.length>2?`ほか${cut.length-2}棟`:''}が出口とつながらなくなります`};
+      if(!after.__probe)return {ok:false,reason:'ここに建てると、この施設が出口とつながりません'};
+    }
+    return {ok:true,cost:BUILD_COSTS[kind],covers:under.length};
   }
   return {ok:true,cost:BUILD_COSTS[kind]};
 }
@@ -69,6 +83,7 @@ export function applyConstruction(world,action,money){
   }else if(action.kind==='path')copy.paths.add(k(action.x,action.y));
   else{
     const [w0,h0]=FACILITY_SIZES[action.kind];const [w,h]=action.rotated?[h0,w0]:[w0,h0];
+    for(let a=action.x;a<action.x+w;a++)for(let b=action.y;b<action.y+h;b++)copy.paths.delete(k(a,b));
     copy.nextBuildingId=(copy.nextBuildingId??1)+1;
     copy.buildings.push({id:`built-${copy.nextBuildingId}`,name:FACILITY_NAMES[action.kind]??action.kind,kind:action.kind,x:action.x,y:action.y,w,h,...(action.rotated?{rot:1}:{}),description:'通路につながると利用できます。'});
   }

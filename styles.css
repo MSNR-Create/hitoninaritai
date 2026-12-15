@@ -373,3 +373,4 @@ button:not(:disabled),[role="button"]{ -webkit-tap-highlight-color:transparent; 
 .update-banner{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 78px);transform:translateX(-50%);z-index:90;padding:10px 16px;border-radius:14px;border:2px solid #8fe0b0;background:linear-gradient(#1f4a38,#163628);color:#eafff2;box-shadow:0 8px 24px rgba(0,0,0,.5);text-align:center;animation:updPop .4s cubic-bezier(.2,1.4,.4,1)}
 @keyframes updPop{from{transform:translateX(-50%) scale(.85);opacity:0}to{transform:translateX(-50%);opacity:1}}
 .update-banner b{display:block;font-size:13px;white-space:nowrap}.update-banner small{display:block;font-size:11px;color:#bfe8cc}
+.version-info{margin:8px 0 0;font-size:12px;color:#bfe8cc}.help-version{text-align:center;color:#99b4b6}
