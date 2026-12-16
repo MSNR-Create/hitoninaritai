@@ -1,12 +1,12 @@
-import { FACILITY_KINDS } from './catalog.js?v=438';
-import { MAP_SIZE } from './geometry.js?v=438';
-import { validateLedger } from './finance.js?v=438';
+import { FACILITY_KINDS } from './catalog.js?v=439';
+import { MAP_SIZE } from './geometry.js?v=439';
+import { validateLedger } from './finance.js?v=439';
 // Versioned single-snapshot persistence with previous-good rollback.
 // v4.3.3: sanity limits must sit above anything real play can reach. The old 10-resident cap rejected every
 // save (and every import) once the colony grew past 10, so progress silently stopped being saved.
 export const SAVE_VERSION=1;
 // v4.3.8: build stamp, checked by main.js to catch a partial upload (old src/ files behind a new index.html)
-export const BUILD='438';
+export const BUILD='439';
 const MAX_BYTES=2_000_000;
 export function serializeSession(session){
  const raw={schemaVersion:SAVE_VERSION,savedAt:Date.now(),...session,world:{...session.world,closed:[...session.world.closed],paths:[...session.world.paths],accents:[...session.world.accents],unpowered:[...(session.world.unpowered??[])],showRange:undefined,floats:undefined}};
@@ -48,5 +48,37 @@ export function hydrateWorld(data){return {...data,closed:new Set(data.closed),p
 function database(){return new Promise((resolve,reject)=>{if(!('indexedDB' in globalThis)){reject(Error('IndexedDB非対応'));return;}const req=indexedDB.open('zombie-colony-save',1);req.onupgradeneeded=()=>req.result.createObjectStore('snapshots');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function transaction(mode,fn){const db=await database();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots',mode),store=tx.objectStore('snapshots');let result;try{result=fn(store)}catch(err){reject(err);return;}tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
 export async function saveSnapshot(json){validateSession(json);await transaction('readwrite',store=>{const get=store.get('current');get.onsuccess=()=>{if(get.result)store.put(get.result,'previous');store.put(json,'current');};});}
-export async function loadSnapshot(){const db=await database();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readonly'),store=tx.objectStore('snapshots');const current=store.get('current'),previous=store.get('previous');tx.oncomplete=()=>{for(const candidate of [current.result,previous.result]){if(!candidate)continue;try{return resolve(validateSession(candidate))}catch{}}resolve(null)};tx.onerror=()=>reject(tx.error)});}finally{db.close();}}
-export async function clearSnapshots(){await transaction('readwrite',store=>store.clear());}
+// v4.3.9: a stored save that fails the check is never dropped silently. Before, the game started fresh and the next two
+// saves pushed the old progress out of both slots. Now the failing save is copied to a 'rejected:' slot that saving and
+// 最初から never touch, the player is told why, and the raw file can be exported and read back by a later version.
+export const QUARANTINE_PREFIX='rejected:';
+const QUARANTINE_MAX=3;
+/** Pure decision: which stored save to use, and which raw saves must be kept aside. */
+export function triageSnapshots(current,previous,alreadyKept=[]){
+ const out={data:null,from:null,problems:[],keep:[]};
+ const tryOne=(raw,slot)=>{if(!raw)return false;try{out.data=validateSession(raw);out.from=slot;return true;}catch(e){out.problems.push({slot,reason:e.message});if(!alreadyKept.includes(raw)&&!out.keep.includes(raw))out.keep.push(raw);return false;}};
+ if(!tryOne(current,'current'))tryOne(previous,'previous');
+ return out;
+}
+export async function loadSnapshotReport(){
+ const db=await database();
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction('snapshots','readwrite'),store=tx.objectStore('snapshots');
+  const range=IDBKeyRange.bound(QUARANTINE_PREFIX,QUARANTINE_PREFIX+'\uffff');
+  const current=store.get('current'),previous=store.get('previous'),keptKeys=store.getAllKeys(range),kept=store.getAll(range);
+  let report;
+  kept.onsuccess=()=>{
+   report=triageSnapshots(current.result,previous.result,kept.result);
+   const now=Date.now(),keys=[...keptKeys.result];
+   report.keep.forEach((raw,i)=>{const key=`${QUARANTINE_PREFIX}${now}-${i}`;store.put(raw,key);keys.push(key);});
+   keys.sort();for(const k of keys.slice(0,Math.max(0,keys.length-QUARANTINE_MAX)))store.delete(k);
+   report.quarantined=Math.min(keys.length,QUARANTINE_MAX);delete report.keep;
+  };
+  tx.oncomplete=()=>resolve(report);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });}finally{db.close();}
+}
+export async function loadSnapshot(){return (await loadSnapshotReport()).data;}
+/** Saves set aside by loadSnapshotReport, newest first: [{key, raw}] */
+export async function listQuarantined(){const db=await database();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('snapshots','readonly'),store=tx.objectStore('snapshots'),range=IDBKeyRange.bound(QUARANTINE_PREFIX,QUARANTINE_PREFIX+'\uffff');const k=store.getAllKeys(range),v=store.getAll(range);tx.oncomplete=()=>resolve(k.result.map((key,i)=>({key,raw:v.result[i]})).reverse());tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
+// v4.3.9: 最初から removes only the playable slots; saves kept aside by loadSnapshotReport stay until a later version reads them.
+export async function clearSnapshots(){await transaction('readwrite',store=>{store.delete('current');store.delete('previous');});}

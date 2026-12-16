@@ -1,7 +1,7 @@
 // v2.0-B storage: 食料庫 (pantry) holds food, 資材置き場 (storage) holds everything else.
 // Full storage refuses intake (purchases blocked, surplus not collected) — nothing already stored is destroyed.
 export const FOOD_BASE=30,FOOD_PER_PANTRY=40,GOODS_BASE=30,GOODS_PER_STORAGE=60;
-import { ITEMS } from './catalog.js?v=438';
+import { ITEMS } from './catalog.js?v=439';
 export const GOODS=Object.freeze(Object.fromEntries(Object.entries(ITEMS).filter(([k])=>k!=='food').map(([k,v])=>[k,v.name])));
 export function capacities(world){
  const n=k=>world.buildings.filter(b=>b.kind===k&&(world.connectivity?.[b.id]??true)).reduce((a,b)=>a+(b.level??1),0);

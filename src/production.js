@@ -1,7 +1,7 @@
 // v2.1 production engine. Data lives in catalog.js.
 // Rules: inputs are consumed before outputs appear; a batch that can't fully run consumes nothing;
 // outputs that wouldn't fit in storage block the batch (never destroy stock).
-import { FACILITY_DEFS, RECIPES as CAT_RECIPES, ITEMS } from './catalog.js?v=438';
+import { FACILITY_DEFS, RECIPES as CAT_RECIPES, ITEMS } from './catalog.js?v=439';
 export const FACILITIES=Object.freeze(Object.fromEntries(Object.entries(FACILITY_DEFS).filter(([k])=>!['home','shop','lab'].includes(k)).map(([k,f])=>[k,{name:f.name,size:f.size,cost:f.cost,tech:f.tech,desc:f.desc}])));
 export const RECIPES=CAT_RECIPES;
 export const ITEM_NAMES=Object.freeze(Object.fromEntries(Object.entries(ITEMS).map(([k,v])=>[k,v.name])));

@@ -1,6 +1,6 @@
 // Existing human settlement: the surface already has streets, sidewalks, and traffic.
 // Rendering is deterministic and separated from the colony's buildable underground.
-import { MAP_SIZE } from './geometry.js?v=438';
+import { MAP_SIZE } from './geometry.js?v=439';
 const key=(x,y)=>`${x},${y}`;
 export const CORE=24; // v3.5: the original town; the ring beyond is wilderness until districts develop it
 export const ROAD_COLUMNS=Object.freeze([8,9,15,16]);

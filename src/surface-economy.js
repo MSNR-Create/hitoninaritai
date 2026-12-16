@@ -1,5 +1,5 @@
-import { RENTALS } from './rentals.js?v=438';
-import { ROAD_COLUMNS, ROAD_ROWS } from './surface-city.js?v=438';
+import { RENTALS } from './rentals.js?v=439';
+import { ROAD_COLUMNS, ROAD_ROWS } from './surface-city.js?v=439';
 
 export const PROPERTY_ROLES=Object.freeze({
  apartment:{name:'人間用アパート',detail:'人間が暮らす住宅。入居数が増えると来客と地域の信頼が増える。',capacity:12,base:11},

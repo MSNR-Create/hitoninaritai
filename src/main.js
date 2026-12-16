@@ -1,47 +1,47 @@
-import { clamp, hitTile, tileToWorld, projectedTile, projectedFootprint, worldToView, zoomAround } from './geometry.js?v=438';
-import { makeWorlds, describeTile } from './world.js?v=438';
-import { drawScene } from './render.js?v=438';
-import { boundCamera, makePinch, applyPinch } from './camera.js?v=438';
-import { initialGame, stepGame, assignJob, JOBS, moodOf, jobEligible, jobReqText, SHIFT_HOURS } from './simulation.js?v=438';
-import { residentVisual, visibleResidents } from './agent.js?v=438';
-import { applyConstruction, canBuild, canUnlock, zoneCost, zoneAt, connectedFacilities, FACILITY_SIZES, FACILITY_NAMES, BUILD_COSTS } from './construction.js?v=438';
-import { MAP_SIZE } from './geometry.js?v=438';
-import { OUTER_ZONES } from './world.js?v=438';
-import * as C from './colonists.js?v=438';
-import * as CITY from './city.js?v=438';
-import { lotAt } from './city.js?v=438';
-import { FACILITIES, runProduction, ITEM_NAMES, SALVAGE_PACK } from './production.js?v=438';
-import * as ST from './storage.js?v=438';
-import { homeCapacity, homeAssignments } from './agent.js?v=438';
-import { clearSpriteCache } from './sprites.js?v=438';
-import { PROJECTS, projectById, stageOf, projectUnlocked, unlockText, fundStage, projectBonuses } from './projects.js?v=438';
-import { refreshOrders, deliverOrder } from './orders.js?v=438';
-import { GOALS, currentGoal } from './guide.js?v=438';
-import { seasonOf, seasonEnded, applySeasonMods, evaluateSeason, SEASONS } from './seasons.js?v=438';
-import { ACHIEVEMENTS, newlyUnlocked } from './achievements.js?v=438';
-import * as TOWN from './town.js?v=438';
-import { ENDINGS, buildScenes, drawEndingScene, epithet } from './ending.js?v=438';
-import { CAMPAIGNS, campaignCost, activeCampaign, startCampaign, applyCampaignMods } from './campaigns.js?v=438';
-import { dailyInfrastructure, upkeepOf, POWER_USE, synergyTotals, synergiesFor, previewSynergies, inShopRange, shopDistance, SHOP_RANGE, shopRangeTiles } from './infrastructure.js?v=438';
-import { unlockAudio, setMusic, sfx, setAudio, audioPrefs, EVENT_SFX, lockMusic } from './audio.js?v=438';
-import { FACILITY_DEFS, ITEMS, SELL, BUILD_CATEGORIES, TOOLS, RECIPES as CAT_RECIPES, recipesFor } from './catalog.js?v=438';
-import { dailyFacilityEffects } from './facility-effects.js?v=438';
-import { planCorridor, applyCorridor, buildingPreview } from './planning.js?v=438';
-import { initialResale } from './resale.js?v=438';
-import * as F from './flea.js?v=438';
-import { RENTALS, rentProperty } from './rentals.js?v=438';
-import { PURCHASE_PRICES, buyProperty, propertyBill, selectProperty } from './property.js?v=438';
-import { chooseFootprint, chooseCorridor } from './placement-interaction.js?v=438';
-import { SUPPLIES, initialColony, buySupply, advanceColony, STAGE2_DAY } from './colony.js?v=438';
-import { TECHS, BRANCHES, techById, techStatus, startTech, advanceResearch, researchMods, researchState } from './research.js?v=438';
-import { initialSocial, advanceSocial, recordDeaths, NEIGHBORS } from './social.js?v=438';
-import { serializeSession, validateSession, hydrateWorld, saveSnapshot, loadSnapshot, clearSnapshots } from './persistence.js?v=438';
-import * as PERSIST from './persistence.js?v=438';
-import { sceneDefinition, paintEvent, eventsForDay } from './event-scenes.js?v=438';
-import { createLedger, addTransaction, daySummary, balanceSeries, validateLedger } from './finance.js?v=438';
-import { demolitionTarget, applyDemolition } from './demolition.js?v=438';
-import { initialSurfaceEconomy, advanceSurfaceEconomy, tradeProperty, PROPERTY_ROLES, propertyLocation, propertyValue } from './surface-economy.js?v=438';
-import { formattedGameClock, ticksUntilNextDay, nextSpeed } from './game-clock.js?v=438';
+import { clamp, hitTile, tileToWorld, projectedTile, projectedFootprint, worldToView, zoomAround } from './geometry.js?v=439';
+import { makeWorlds, describeTile } from './world.js?v=439';
+import { drawScene } from './render.js?v=439';
+import { boundCamera, makePinch, applyPinch } from './camera.js?v=439';
+import { initialGame, stepGame, assignJob, JOBS, moodOf, jobEligible, jobReqText, SHIFT_HOURS } from './simulation.js?v=439';
+import { residentVisual, visibleResidents } from './agent.js?v=439';
+import { applyConstruction, canBuild, canUnlock, zoneCost, zoneAt, connectedFacilities, FACILITY_SIZES, FACILITY_NAMES, BUILD_COSTS } from './construction.js?v=439';
+import { MAP_SIZE } from './geometry.js?v=439';
+import { OUTER_ZONES } from './world.js?v=439';
+import * as C from './colonists.js?v=439';
+import * as CITY from './city.js?v=439';
+import { lotAt } from './city.js?v=439';
+import { FACILITIES, runProduction, ITEM_NAMES, SALVAGE_PACK } from './production.js?v=439';
+import * as ST from './storage.js?v=439';
+import { homeCapacity, homeAssignments } from './agent.js?v=439';
+import { clearSpriteCache } from './sprites.js?v=439';
+import { PROJECTS, projectById, stageOf, projectUnlocked, unlockText, fundStage, projectBonuses } from './projects.js?v=439';
+import { refreshOrders, deliverOrder } from './orders.js?v=439';
+import { GOALS, currentGoal } from './guide.js?v=439';
+import { seasonOf, seasonEnded, applySeasonMods, evaluateSeason, SEASONS } from './seasons.js?v=439';
+import { ACHIEVEMENTS, newlyUnlocked } from './achievements.js?v=439';
+import * as TOWN from './town.js?v=439';
+import { ENDINGS, buildScenes, drawEndingScene, epithet } from './ending.js?v=439';
+import { CAMPAIGNS, campaignCost, activeCampaign, startCampaign, applyCampaignMods } from './campaigns.js?v=439';
+import { dailyInfrastructure, upkeepOf, POWER_USE, synergyTotals, synergiesFor, previewSynergies, inShopRange, shopDistance, SHOP_RANGE, shopRangeTiles } from './infrastructure.js?v=439';
+import { unlockAudio, setMusic, sfx, setAudio, audioPrefs, EVENT_SFX, lockMusic } from './audio.js?v=439';
+import { FACILITY_DEFS, ITEMS, SELL, BUILD_CATEGORIES, TOOLS, RECIPES as CAT_RECIPES, recipesFor } from './catalog.js?v=439';
+import { dailyFacilityEffects } from './facility-effects.js?v=439';
+import { planCorridor, applyCorridor, buildingPreview } from './planning.js?v=439';
+import { initialResale } from './resale.js?v=439';
+import * as F from './flea.js?v=439';
+import { RENTALS, rentProperty } from './rentals.js?v=439';
+import { PURCHASE_PRICES, buyProperty, propertyBill, selectProperty } from './property.js?v=439';
+import { chooseFootprint, chooseCorridor } from './placement-interaction.js?v=439';
+import { SUPPLIES, initialColony, buySupply, advanceColony, STAGE2_DAY } from './colony.js?v=439';
+import { TECHS, BRANCHES, techById, techStatus, startTech, advanceResearch, researchMods, researchState } from './research.js?v=439';
+import { initialSocial, advanceSocial, recordDeaths, NEIGHBORS } from './social.js?v=439';
+import { serializeSession, validateSession, hydrateWorld, saveSnapshot, loadSnapshotReport, listQuarantined, clearSnapshots } from './persistence.js?v=439';
+import * as PERSIST from './persistence.js?v=439';
+import { sceneDefinition, paintEvent, eventsForDay } from './event-scenes.js?v=439';
+import { createLedger, addTransaction, daySummary, balanceSeries, validateLedger } from './finance.js?v=439';
+import { demolitionTarget, applyDemolition } from './demolition.js?v=439';
+import { initialSurfaceEconomy, advanceSurfaceEconomy, tradeProperty, PROPERTY_ROLES, propertyLocation, propertyValue } from './surface-economy.js?v=439';
+import { formattedGameClock, ticksUntilNextDay, nextSpeed } from './game-clock.js?v=439';
 
 const canvas=document.getElementById('scene');const ctx=canvas.getContext('2d',{alpha:false});
 // v3.4: recover from canvas context loss (long sessions / backgrounded iframes on mobile turned the map black).
@@ -587,7 +587,9 @@ el('researchStart').addEventListener('click',()=>{
 function snapshot(){return serializeSession({game,colony,social,world:worlds.underground,resale,rented,owned,surfaceEconomy,endingUnlocked,ledger,marketDesk});}
 function saveStatus(message){el('saveStatus').textContent=message;}
 let saveFailWarned=false;
-async function saveNow(){if(savePending||resetting)return;savePending=true;try{await saveSnapshot(snapshot());saveStatus(`保存済み：第${game.day}日`);}catch(e){saveStatus(`保存できません：${e.message}`);if(!saveFailWarned){saveFailWarned=true;showNotice('⚠️ セーブに失敗しました',`理由：${e.message}\n\n今の進行が保存されていません。タブを閉じる前に、設定の「JSON書き出し」でバックアップを残してください。`);}}finally{savePending=false;}}
+// v4.3.9: nothing is written until the stored save has been read, so an early save can never replace it with a fresh game.
+let saveReady=false;
+async function saveNow(){if(savePending||resetting||!saveReady)return;savePending=true;try{await saveSnapshot(snapshot());saveStatus(`保存済み：第${game.day}日`);}catch(e){saveStatus(`保存できません：${e.message}`);if(!saveFailWarned){saveFailWarned=true;showNotice('⚠️ セーブに失敗しました',`理由：${e.message}\n\n今の進行が保存されていません。タブを閉じる前に、設定の「JSON書き出し」でバックアップを残してください。`);}}finally{savePending=false;}}
 function restoreData(data){const d=validateSession(data);game=d.game;ensureAllColonists();colony=d.colony;social=d.social;worlds.underground=hydrateWorld(d.world);migrateInitialLayout(worlds.underground);
  if(!worlds.underground.zones.some(z=>z.id==='eastward')){const fresh=makeWorlds().underground;for(const z of fresh.zones.filter(z=>['eastward','deepward'].includes(z.id))){worlds.underground.zones.push(z);for(let x=z.x;x<z.x+z.w;x++)for(let y=z.y;y<z.y+z.h;y++)worlds.underground.closed.add(`${x},${y}`);}}{const U=worlds.underground;{// v3.7: 36×36 — widen outer zones from older saves and seal the new rock
   for(const oz of OUTER_ZONES){const z=U.zones.find(q=>q.id===oz.id);if(z&&!z.open){z.w=oz.w;z.h=oz.h;}}
@@ -597,6 +599,9 @@ function restoreData(data){const d=validateSession(data);game=d.game;ensureAllCo
 el('saveButton').addEventListener('click',saveNow);
 el('exportButton').addEventListener('click',()=>{try{const data=snapshot();const blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`zombie-colony-day${game.day}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);saveStatus('JSONバックアップを出力しました');}catch(e){saveStatus(e.message);}});
 el('importButton').addEventListener('click',()=>el('importFile').click());
+// v4.3.9: export a save that this version could not read (kept aside by loadSnapshotReport)
+async function refreshRejectedButton(){const b=el('exportRejectedButton');if(!b)return;try{b.hidden=!(await listQuarantined()).length;}catch{b.hidden=true;}}
+el('exportRejectedButton')?.addEventListener('click',async()=>{try{const list=await listQuarantined();if(!list.length){saveStatus('読めなかったセーブはありません');return;}const {key,raw}=list[0];const text=typeof raw==='string'?raw:JSON.stringify(raw);const stamp=(key.match(/(\d{10,})/)?.[1])??Date.now();const d=new Date(+stamp),ymd=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=`zombie-colony-unread-${ymd}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);saveStatus(`読めなかったセーブを書き出しました${list.length>1?`（残してある${list.length}件のうち最新）`:''}`);}catch(e){saveStatus('書き出せません：'+e.message);}});
 el('importFile').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{if(file.size>2_000_000)throw Error('2MB以下のファイルを指定してください');const data=validateSession(await file.text());restoreData(data);await saveNow();saveStatus('バックアップを復元しました');}catch(err){saveStatus('復元失敗：'+err.message);}});
 // v2.6: confirm() is blocked inside sandboxed frames, so use a two-tap confirmation instead.
 async function restartGame(){resetting=true;try{await clearSnapshots();}catch{}location.reload();}
@@ -758,7 +763,14 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){cancelAnimationFrame(raf);raf=0;lastTime=null;simAccumulator=0;}
   else if(!raf){lastTime=null;raf=requestAnimationFrame(render);}
 });
-applyCityLayer();layerButton();updateResalePanel();updateRentalPanel();updateColonyPanel();updateEndingPanel();loadSnapshot().then(data=>{if(data){restoreData(data);saveStatus('前回の続きから再開しました');}else saveStatus('新しいゲームです。自動保存は毎朝行います。');}).catch(err=>saveStatus('保存領域を使用できません：'+err.message));
+applyCityLayer();layerButton();updateResalePanel();updateRentalPanel();updateColonyPanel();updateEndingPanel();loadSnapshotReport().then(rep=>{const why=rep.problems.map(p=>p.reason).join('／');
+ if(rep.data){restoreData(rep.data);saveStatus(rep.from==='previous'?'最新のセーブが読めなかったため、ひとつ前のセーブから再開しました':'前回の続きから再開しました');}
+ else saveStatus(rep.problems.length?'前のセーブを読み込めなかったため、新しいゲームで始めました':'新しいゲームです。自動保存は毎朝行います。');
+ if(rep.problems.length)setTimeout(()=>showNotice('⚠️ 前のセーブを読み込めませんでした',`理由：${why}\n\n${rep.data?'ひとつ前のセーブから再開しています。':'新しいゲームで始めています。'}読み込めなかったセーブは消さずに別の場所に残してあります。設定の「💾 セーブ・復元」にある「読めなかったセーブを書き出す」でファイルにでき、直った版が出たら「JSON読み込み」で戻せます。`),800);
+}).catch(err=>saveStatus('保存領域を使用できません：'+err.message)).finally(()=>{saveReady=true;refreshRejectedButton();});
+// v4.3.9: save when the app goes to the background or the page closes, so a reload or swipe-away keeps progress since the last morning.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow();});
+window.addEventListener('pagehide',()=>saveNow());
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // v4.3.4: tell an open tab when a newer build is on the server. Never reload on its own (that could drop
 // unsaved progress): the banner saves first, then reloads.

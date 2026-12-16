@@ -1,4 +1,4 @@
-import { workEfficiency, canGoOutside, hasTrait, OUTSIDE } from './colonists.js?v=438';
+import { workEfficiency, canGoOutside, hasTrait, OUTSIDE } from './colonists.js?v=439';
 // Headless deterministic simulation. 1 tick = 1 game second; 120 ticks/day.
 // v2.4 part-time jobs: pay shown as hourly wage × shift hours; some unlock by level / stats.
 export const SHIFT_HOURS=6;

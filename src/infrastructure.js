@@ -1,5 +1,5 @@
 // v3.5 colony infrastructure: daily upkeep, power grid, ration-counter range and facility synergies.
-import { FACILITY_DEFS } from './catalog.js?v=438';
+import { FACILITY_DEFS } from './catalog.js?v=439';
 const conn=(w,b)=>w.connectivity?.[b.id]??true;
 /** Daily upkeep in G. Every facility costs something; each additional lab costs more than the last. */
 export function upkeepOf(b,labIndex=0){
