@@ -1,5 +1,5 @@
-import { connectedFacilities } from './construction.js?v=439';
-import { buildingAt } from './world.js?v=439';
+import { connectedFacilities } from './construction.js?v=4310';
+import { buildingAt } from './world.js?v=4310';
 export function demolitionTarget(world,x,y){
  const b=buildingAt(world,x,y);
  if(b){if(b.kind==='exit')return {ok:false,reason:'地上への出口は撤去できません'};

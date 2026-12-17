@@ -47,7 +47,7 @@ export const LOTS=Object.freeze([
  {id:'lot-q',x:24,y:32,w:2,h:2,district:'business'},{id:'lot-r',x:32,y:29,w:2,h:2,district:'business'}
 ]);
 // Lot facilities. Wi-Fi is a 3-step ladder that starts as "free-riding a neighbour's open Wi-Fi".
-import { SHOPS, MAX_LEVEL, levelCost, shopIncome } from './town.js?v=439';
+import { SHOPS, MAX_LEVEL, levelCost, shopIncome } from './town.js?v=4310';
 export const LOT_FACILITIES=Object.freeze({
  ...Object.fromEntries(Object.entries(SHOPS).map(([k,v])=>[k,{...v,needsLease:true,shop:true}])),
  leech:{name:'こっそりアンテナ（回線ただ乗り）',icon:'📶',cost:15,upkeep:0,needsLease:false,district:'old_town',desc:'近所の鍵なしWi-Fiに勝手に相乗り。フリマ閲覧+15%。毎日8%でバレて警戒+4・信頼−3、アンテナ撤去。',view:1.15},

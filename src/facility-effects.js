@@ -1,6 +1,6 @@
 // v2.1 daily effects of non-production facilities (lounge, theater, cooler, repair, security,
 // disguise items, coffee, sweets as special rations). Pure; consumes only what it uses.
-import { odorOf } from './colonists.js?v=439';
+import { odorOf } from './colonists.js?v=4310';
 export function dailyFacilityEffects(residents,inventory,counts,{outsideWorkers=0,stage=1}={}){
  const inv={...inventory};const notes=[];let alert=0;
  let rs=residents.map(r=>({...r}));const all=f=>{rs=rs.map(f);};

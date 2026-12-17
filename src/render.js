@@ -1,17 +1,17 @@
-import { FACILITY_DEFS } from './catalog.js?v=439';
-import { visibleResidents } from './agent.js?v=439';
-import {streetTileKind,vehiclesAt,pedestriansAt} from './surface-city.js?v=439';
-import { prop } from './sprites.js?v=439';
-import { drawLotFacility, drawShop, P, box, quad } from './lot-art.js?v=439';
-import { SHOPS } from './town.js?v=439';
+import { FACILITY_DEFS } from './catalog.js?v=4310';
+import { visibleResidents } from './agent.js?v=4310';
+import {streetTileKind,vehiclesAt,pedestriansAt} from './surface-city.js?v=4310';
+import { prop } from './sprites.js?v=4310';
+import { drawLotFacility, drawShop, P, box, quad } from './lot-art.js?v=4310';
+import { SHOPS } from './town.js?v=4310';
 const SHOP_ICONS=Object.fromEntries(Object.entries(SHOPS).map(([k,v])=>[k,v.icon]));
-import { drawProp, hasRoomArt, ROOM_ART, setArtTime } from './room-art.js?v=439';
-import { homeLayout } from './home-layout.js?v=439';
-import { homeCapacity } from './agent.js?v=439';
-import { canUnlock, zoneCost } from './construction.js?v=439';
-import { surfaceOccupants } from './occupants.js?v=439';
-import { zombieSprite, humanSprite, furniture, ROOM_LAYOUT, drawTile, tileHash, blit, shade } from './sprites.js?v=439';
-import { MAP_SIZE, TILE_HEIGHT, TILE_WIDTH, tileToWorld, projectedTile, worldToView, rotateTile } from './geometry.js?v=439';
+import { drawProp, hasRoomArt, ROOM_ART, setArtTime } from './room-art.js?v=4310';
+import { homeLayout } from './home-layout.js?v=4310';
+import { homeCapacity } from './agent.js?v=4310';
+import { canUnlock, zoneCost } from './construction.js?v=4310';
+import { surfaceOccupants } from './occupants.js?v=4310';
+import { zombieSprite, humanSprite, furniture, ROOM_LAYOUT, drawTile, tileHash, blit, shade } from './sprites.js?v=4310';
+import { MAP_SIZE, TILE_HEIGHT, TILE_WIDTH, tileToWorld, projectedTile, worldToView, rotateTile } from './geometry.js?v=4310';
 
 function rotateGridPoint(x,y,rotation=0,size=MAP_SIZE){
   switch(((rotation%4)+4)%4){

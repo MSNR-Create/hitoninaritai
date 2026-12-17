@@ -27,3 +27,16 @@ test('main.js waits for the load before saving and saves when the app is hidden'
  assert.match(read('index.html'),/id="exportRejectedButton"/);
 });
 test('最初から clears only the playable slots',()=>{const p=read('src/persistence.js');assert.match(p,/store\.delete\('current'\);store\.delete\('previous'\)/);assert.doesNotMatch(p,/store\.clear\(\)/);});
+
+test('v4.3.10: kept-aside saves are labelled by slot and listed newest first (new and v4.3.9 keys)',async()=>{
+ const {describeKept}=await import('../src/persistence.js');
+ const a=describeKept('rejected:1700000000000-b-current',JSON.stringify({game:{day:6}})),b=describeKept('rejected:1700000000000-a-previous',JSON.stringify({game:{day:5}}));
+ assert.equal(a.slot,'current');assert.equal(a.day,6);assert.equal(b.slot,'previous');
+ assert.deepEqual([b,a].sort((x,y)=>y.order.localeCompare(x.order)).map(k=>k.day),[6,5]);
+ const o0=describeKept('rejected:1700000000000-0','x'),o1=describeKept('rejected:1700000000000-1','x');assert.equal(o0.slot,'current');assert.equal(o1.slot,'previous');assert.equal(o0.day,null);
+ assert.ok(o0.order>o1.order,'old v4.3.9 keys: current still listed before previous');
+});
+test('v4.3.10: an unreadable save is never rotated into the backup slot',async()=>{
+ const {readable}=await import('../src/persistence.js');const bad=JSON.parse(validSave(5));bad.game.money='x';
+ assert.equal(readable(JSON.stringify(bad)),false);assert.equal(readable(validSave(4)),true);assert.equal(readable(null),false);
+});

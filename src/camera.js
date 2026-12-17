@@ -1,7 +1,7 @@
-import { clamp, viewToWorld } from './geometry.js?v=439';
+import { clamp, viewToWorld } from './geometry.js?v=4310';
 
 // Conservative map envelope, including tall building silhouettes, in world units.
-import { MAP_SIZE } from './geometry.js?v=439';
+import { MAP_SIZE } from './geometry.js?v=4310';
 export const WORLD_EXTENTS = Object.freeze({ left:-MAP_SIZE*32, right:MAP_SIZE*32, top:-90, bottom:MAP_SIZE*32+32 });
 
 function axisClamp(pan, center, zoom, length, low, high, margin=72) {

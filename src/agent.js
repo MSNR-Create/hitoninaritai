@@ -1,4 +1,4 @@
-import { homeLayout } from './home-layout.js?v=439';
+import { homeLayout } from './home-layout.js?v=4310';
 // Pure, deterministic visual projection from simulation state to map coordinates.
 // No economic logic and no animation randomness here.
 const HOMES=[[4.7,5.5],[5.1,5.8],[5.5,6.1],[5.9,5.7],[6.3,6.2]];

@@ -1,6 +1,6 @@
-import { FACILITY_DEFS } from './catalog.js?v=439';
+import { FACILITY_DEFS } from './catalog.js?v=4310';
 // Phase 2: deterministic, headless construction and 4-neighbor corridor connectivity.
-import { inBounds } from './geometry.js?v=439';
+import { inBounds } from './geometry.js?v=4310';
 const k=(x,y)=>`${x},${y}`;
 const neighbors=(x,y)=>[[x-1,y],[x+1,y],[x,y-1],[x,y+1]].filter(([a,b])=>inBounds(a,b));
 export const ZONE_COSTS=Object.freeze({northwest:75,northeast:110,southeast:140});

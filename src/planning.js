@@ -1,5 +1,5 @@
-import { MAP_SIZE } from './geometry.js?v=439';
-import { canBuild, applyConstruction, FACILITY_SIZES } from './construction.js?v=439';
+import { MAP_SIZE } from './geometry.js?v=4310';
+import { canBuild, applyConstruction, FACILITY_SIZES } from './construction.js?v=4310';
 const k=(x,y)=>`${x},${y}`;
 const within=(x,y)=>x>=0&&y>=0&&x<MAP_SIZE&&y<MAP_SIZE;
 const occupied=(w,x,y)=>w.buildings.some(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h);
